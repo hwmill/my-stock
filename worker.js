@@ -18,7 +18,13 @@
 //   TOKEN_KV  : 접근토큰 재사용 + 지난 날짜 60분봉 저장소
 // =====================================================================
 
-const ALLOWED_ORIGIN = 'https://heartwindmill.github.io';
+// GitHub 아이디 변경(heartwindmill → hwmill) 기간에는 두 주소 모두 허용.
+// 새 주소로 옮긴 뒤에는 옛 주소 줄을 지우고 다시 배포할 것 (옛 아이디를 남이 가져갈 수 있음)
+const ALLOWED_ORIGINS = [
+  'https://hwmill.github.io',
+  'https://heartwindmill.github.io',
+];
+const ALLOWED_ORIGIN = ALLOWED_ORIGINS[0];
 
 const KIS_BASE = {
   real: 'https://openapi.koreainvestment.com:9443',
@@ -37,7 +43,7 @@ let memToken = null; // 같은 인스턴스 안에서 토큰 재사용
 // ---------------------------------------------------------------------
 function corsHeaders(origin) {
   return {
-    'Access-Control-Allow-Origin': origin === ALLOWED_ORIGIN ? origin : ALLOWED_ORIGIN,
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGIN,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'content-type, x-pin',
     'Access-Control-Max-Age': '86400',
@@ -1062,7 +1068,7 @@ export default {
     }
 
     // 내 페이지에서 온 요청 + PIN 일치할 때만 처리
-    if (origin !== ALLOWED_ORIGIN) return json({ error: '허용되지 않은 접속입니다' }, 403, origin);
+    if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: '허용되지 않은 접속입니다' }, 403, origin);
     if (!env.ACCESS_PIN || request.headers.get('x-pin') !== env.ACCESS_PIN) {
       return json({ error: 'PIN이 맞지 않습니다' }, 401, origin);
     }

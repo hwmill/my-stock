@@ -15,7 +15,7 @@
 
 ### 2. GitHub Pages 켜기
 Settings → Pages → Source: **Deploy from a branch**, Branch: **main / (root)** → Save
-1~2분 뒤 주소: `https://heartwindmill.github.io/my-stock/`
+1~2분 뒤 주소: `https://hwmill.github.io/my-stock/`
 
 ### 3. Cloudflare Worker 만들기
 1. dash.cloudflare.com → **Workers & Pages → Create → Worker** (Hello World로 생성), 이름 `my-stock`
@@ -55,7 +55,7 @@ Worker가 홍콩 등에서 실행되면 Gemini가 `User location is not supporte
 - AI 오류 메시지 끝의 `[중계 · colo XXX]`는 Worker가 실행된 지역 코드입니다 (원인 추적용)
 
 ### 6. 폰에서 사용
-1. `https://heartwindmill.github.io/my-stock/` 접속
+1. `https://hwmill.github.io/my-stock/` 접속
 2. ⚙️ 설정에 Worker 주소와 PIN 입력 → 저장
 3. 크롬 메뉴 → **홈 화면에 추가**
 
