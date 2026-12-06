@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>내 관심종목</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0f1729">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="관심종목">
 <style>
   :root { --bg:#0f1729; --card:#1a2440; --line:#2a3658; --text:#e8edf5; --sub:#9aa9c2; --up:#ff5b5b; --down:#4c9dff; --accent:#d9682b;
           --bbUp:#c7a6ff; --bbMid:#ffb347; --bbLo:#5fd3c4; }
@@ -728,6 +735,8 @@ $('analyze').onclick = analyze;
 loadSettings();
 if (store.get('workerUrl', '') && store.get('pin', '')) refresh();
 route();
+// 홈 화면 설치 앱: 화면 파일만 저장해 두는 서비스워커 (시세·AI 요청은 건드리지 않음)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>

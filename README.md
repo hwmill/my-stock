@@ -7,6 +7,7 @@
 - `index.html` : 화면 (GitHub Pages)
 - `worker.js` : 중계 서버 (Cloudflare Worker). 키는 여기 없고 Cloudflare Secret에만 있음
 - 조회 전용. 주문·잔고 API 없음
+- 폰 홈 화면에 앱으로 설치: 안드로이드 Chrome 메뉴(⋮) → **홈 화면에 추가 → 설치** / 아이폰 Safari 공유(□↑) → **홈 화면에 추가**. `manifest.webmanifest`·`sw.js`(화면 파일만 저장, 시세·AI 요청은 건드리지 않음)·`icons/`(`node tools/make-icons.mjs`로 생성)
 
 ## 설치 순서 (폰 브라우저로 가능)
 
