@@ -4,6 +4,7 @@
 // - 주문·잔고·계좌 API는 일부러 넣지 않았습니다.
 // - 키는 코드에 없습니다. Cloudflare 대시보드의 Secret에서 읽습니다.
 // - 주소: GET /price, GET /chart, GET /facts, POST /recommend, POST /ask
+// - 판단 재료에 이평선·RSI·MACD·거래량·수급(외국인·기관)·PER/PBR·시장 흐름과 점수표(코드 계산)를 넣습니다.
 //
 // 필요한 설정 (Settings → Variables and Secrets)
 //   KIS_ENV        (Text)   mock 또는 real
@@ -230,7 +231,9 @@ async function fetchDaily(env, token, code) {
     .filter((r) => r && r.stck_bsop_date && Number(r.stck_clpr) > 0)
     .map((r) => ({ d: r.stck_bsop_date, hm: '000000', o: +r.stck_oprc, h: +r.stck_hgpr, l: +r.stck_lwpr, c: +r.stck_clpr, v: +r.acml_vol }))
     .sort((a, b) => (a.d < b.d ? -1 : 1));
-  return { name: o1.hts_kor_isnm || '', price: +o1.stck_prpr, change: +o1.prdy_vrss, rate: +o1.prdy_ctrt, bars };
+  // 가치 지표: 같은 응답(output1)에 있음. 시가총액은 단위가 확실한 현재가 × 상장주수로 계산
+  const val = { per: +o1.per || 0, pbr: +o1.pbr || 0, cap: (+o1.stck_prpr || 0) * (+o1.lstn_stcn || 0) };
+  return { name: o1.hts_kor_isnm || '', price: +o1.stck_prpr, change: +o1.prdy_vrss, rate: +o1.prdy_ctrt, bars, val };
 }
 
 // 분봉 한 거래일치를 장 마감 쪽부터 거꾸로 페이지 단위로 모음
@@ -312,7 +315,7 @@ const forChart = (bars) => bars.map((b) => ({ t: toTs(b.d, b.hm), o: b.o, h: b.h
 // 상세 차트 데이터: 일봉(약 100거래일) + 60분봉(최근 7거래일, 1분봉을 모아 만듦)
 // 지난 날짜의 60분봉은 바뀌지 않으므로 KV에 저장해 재사용 (호출 수 절약)
 // ---------------------------------------------------------------------
-async function loadChartData(env, code) {
+async function loadChartData(env, code, market = 'KOSPI') {
   const token = await getToken(env);
   const notes = [];
   const daily = await fetchDaily(env, token, code);
@@ -358,7 +361,12 @@ async function loadChartData(env, code) {
     notes.push('모의투자 서버는 지난 날짜 분봉을 주지 않아 60분봉이 오늘 것만 나옵니다. KIS_ENV를 real(실전 키)로 바꾸면 최근 7거래일 60분봉이 나옵니다.');
   }
 
-  return { code, name: daily.name, price: daily.price, change: daily.change, rate: daily.rate, daily: daily.bars, h60, notes };
+  let flowRows = null;
+  let index = null;
+  try { await sleep(callGap(env)); flowRows = await fetchInvestor(env, token, code); } catch (e) { notes.push(`수급 조회 실패: ${e.message}`); }
+  try { await sleep(callGap(env)); index = await fetchIndex(env, token, market); } catch (e) { notes.push(`시장 지수 조회 실패: ${e.message}`); }
+
+  return { code, name: daily.name, price: daily.price, change: daily.change, rate: daily.rate, daily: daily.bars, h60, notes, val: daily.val, flowRows, index };
 }
 
 function factsOrError(data) {
@@ -372,7 +380,7 @@ function factsOrError(data) {
 async function handleChart(request, env, origin) {
   const code = (new URL(request.url).searchParams.get('code') || '').trim();
   if (!/^[0-9A-Z]{6,7}$/.test(code)) return json({ error: '종목코드가 올바르지 않습니다' }, 400, origin);
-  const data = await loadChartData(env, code);
+  const data = await loadChartData(env, code, marketParam(request));
   return json({
     mode: isReal(env) ? 'real' : 'mock',
     at: new Date().toISOString(),
@@ -389,14 +397,19 @@ async function handleChart(request, env, origin) {
 }
 
 // 판단 재료만 따로 조회 (확인·디버깅용)
-async function buildFactSheet(env, code) {
-  return factsOrError(await loadChartData(env, code));
+async function buildFactSheet(env, code, market) {
+  return factsOrError(await loadChartData(env, code, market));
+}
+// 화면이 알려 준 시장(KOSPI·KOSDAQ). 모르면 코스피
+function marketParam(request) {
+  const m = (new URL(request.url).searchParams.get('market') || '').toUpperCase();
+  return m === 'KOSDAQ' ? 'KOSDAQ' : 'KOSPI';
 }
 
 async function handleFacts(request, env, origin) {
   const code = (new URL(request.url).searchParams.get('code') || '').trim();
   if (!/^[0-9A-Z]{6,7}$/.test(code)) return json({ error: '종목코드가 올바르지 않습니다' }, 400, origin);
-  return json({ at: new Date().toISOString(), code, facts: await buildFactSheet(env, code) }, 200, origin);
+  return json({ at: new Date().toISOString(), code, facts: await buildFactSheet(env, code, marketParam(request)) }, 200, origin);
 }
 
 // =====================================================================
@@ -602,9 +615,16 @@ function computeFacts(data) {
   if (ses.isFriday) L.push('⚠ 금요일: 주말 보유 리스크(월요일 갭 가능)');
   if (!h60) L.push('참고: 60분봉이 20개 미만이라 60분봉 BB 없음');
 
+  const base = {
+    price, daily, retests: tests, headroomPct: headroom, supportDistPct: supportDist, avgRangePct: +avgRange.toFixed(2),
+  };
+  const ex = extraFacts(data, base, ses);
+  L.push(...ex.lines);
+
   return {
     lines: L,
     json: {
+      tech: ex.tech, flow: ex.flow, market: ex.market, score: ex.score, valuation: data.val || null,
       session: ses,
       price, prevClose, changePct: +chgPct.toFixed(2),
       day: { label: dayLabel, date: last.d, o: last.o, h: last.h, l: last.l },
@@ -618,6 +638,289 @@ function computeFacts(data) {
       flags: { narrowStop, weekendRisk: ses.isFriday },
     },
   };
+}
+
+// =====================================================================
+// 보조 지표 · 수급 · 시장 · 점수표 (2026-12-12)
+// - 숫자는 모두 코드가 계산하고, 점수도 코드가 정한 규칙으로 매긴다(같은 자료면 언제나 같은 점수).
+// - AI는 점수와 근거를 설명만 한다. 점수는 참고용이며 매수·매도 신호가 아니다.
+// =====================================================================
+const INDEX_CODE = { KOSPI: '0001', KOSDAQ: '1001' }; // KIS 업종코드: 0001 코스피 종합, 1001 코스닥 종합
+const INDEX_NAME = { KOSPI: '코스피', KOSDAQ: '코스닥' };
+
+// 투자자별 매매동향 (FHKST01010900) — 최근 약 30거래일, 외국인·기관 순매수 수량
+async function fetchInvestor(env, token, code) {
+  const data = await kisGet(env, token, '/uapi/domestic-stock/v1/quotations/inquire-investor', 'FHKST01010900', {
+    FID_COND_MRKT_DIV_CODE: 'J',
+    FID_INPUT_ISCD: code,
+  });
+  return (data.output || [])
+    .filter((r) => r && r.stck_bsop_date)
+    .map((r) => ({ d: r.stck_bsop_date, f: +r.frgn_ntby_qty || 0, o: +r.orgn_ntby_qty || 0 }))
+    .sort((a, b) => (a.d < b.d ? -1 : 1));
+}
+
+// 업종(지수) 일봉 (FHKUP03500100) — 시장 흐름용. KV에 20분 저장해 호출을 아낀다
+async function fetchIndex(env, token, market) {
+  const iscd = INDEX_CODE[market] || INDEX_CODE.KOSPI;
+  const key = `idx:${iscd}`;
+  const hit = env.TOKEN_KV ? await env.TOKEN_KV.get(key, 'json').catch(() => null) : null;
+  if (hit) return hit;
+  const data = await kisGet(env, token, '/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice', 'FHKUP03500100', {
+    FID_COND_MRKT_DIV_CODE: 'U',
+    FID_INPUT_ISCD: iscd,
+    FID_INPUT_DATE_1: kstDateDaysAgo(60),
+    FID_INPUT_DATE_2: kstNow().date,
+    FID_PERIOD_DIV_CODE: 'D',
+  });
+  const bars = (data.output2 || [])
+    .filter((r) => r && r.stck_bsop_date && Number(r.bstp_nmix_prpr) > 0)
+    .map((r) => ({ d: r.stck_bsop_date, c: +r.bstp_nmix_prpr }))
+    .sort((a, b) => (a.d < b.d ? -1 : 1));
+  const out = { market: market in INDEX_CODE ? market : 'KOSPI', bars };
+  if (env.TOKEN_KV && bars.length) await env.TOKEN_KV.put(key, JSON.stringify(out), { expirationTtl: 1200 }).catch(() => {});
+  return out;
+}
+
+const avgOf = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+function smaAt(vals, n, i = vals.length - 1) {
+  if (i < n - 1) return null;
+  return avgOf(vals.slice(i - n + 1, i + 1));
+}
+function emaSeries(vals, n) {
+  const k = 2 / (n + 1);
+  const out = [];
+  for (const v of vals) out.push(out.length ? v * k + out[out.length - 1] * (1 - k) : v);
+  return out;
+}
+// RSI(14), 와일더 방식
+function rsiOf(closes, n = 14) {
+  if (closes.length <= n) return null;
+  let g = 0;
+  let l = 0;
+  for (let i = 1; i <= n; i++) { const d = closes[i] - closes[i - 1]; if (d > 0) g += d; else l -= d; }
+  g /= n; l /= n;
+  for (let i = n + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    g = (g * (n - 1) + Math.max(d, 0)) / n;
+    l = (l * (n - 1) + Math.max(-d, 0)) / n;
+  }
+  return l === 0 ? 100 : 100 - 100 / (1 + g / l);
+}
+// MACD(12,26,9): 마지막 값·직전 히스토그램·최근 3봉 안 교차
+function macdOf(closes) {
+  if (closes.length < 35) return null;
+  const e12 = emaSeries(closes, 12);
+  const e26 = emaSeries(closes, 26);
+  const line = closes.map((_, i) => e12[i] - e26[i]);
+  const sig = emaSeries(line, 9);
+  const hist = line.map((x, i) => x - sig[i]);
+  const n = hist.length;
+  let cross = null;
+  for (let i = n - 1; i >= Math.max(1, n - 3); i--) {
+    if (hist[i - 1] <= 0 && hist[i] > 0) { cross = '골든크로스'; break; }
+    if (hist[i - 1] >= 0 && hist[i] < 0) { cross = '데드크로스'; break; }
+  }
+  return { line: line[n - 1], signal: sig[n - 1], hist: hist[n - 1], histPrev: hist[n - 2], cross };
+}
+
+// 일봉 → 이평선·RSI·MACD·거래량·20일 수익률. live: 오늘 봉이 장중(진행 중)인지
+function techOf(bars, live, price) {
+  const closes = bars.map((b) => b.c);
+  const ma5 = smaAt(closes, 5);
+  const ma20 = smaAt(closes, 20);
+  const ma60 = smaAt(closes, 60);
+  const ma20Prev = smaAt(closes, 20, closes.length - 6);
+  let align = '혼조';
+  if (ma5 && ma20 && ma60) {
+    if (price > ma5 && ma5 > ma20 && ma20 > ma60) align = '정배열';
+    else if (price < ma5 && ma5 < ma20 && ma20 < ma60) align = '역배열';
+  }
+  const done = live ? bars.slice(0, -1) : bars;
+  const vLast = done.length ? done[done.length - 1] : null;
+  const vAvg = avgOf(done.slice(-21, -1).map((b) => b.v));
+  const vol = vLast && vAvg > 0 && done.length >= 2
+    ? { d: vLast.d, ratio: vLast.v / vAvg, up: vLast.c >= done[done.length - 2].c, avg: vAvg, todayRatio: live && bars.length ? bars[bars.length - 1].v / vAvg : null }
+    : null;
+  const base20 = closes.length > 20 ? closes[closes.length - 21] : null;
+  return {
+    ma5, ma20, ma60, align,
+    ma20Slope: ma20 && ma20Prev ? (ma20 / ma20Prev - 1) * 100 : null,
+    rsi: rsiOf(closes),
+    macd: macdOf(closes),
+    vol,
+    ret20: base20 ? (price / base20 - 1) * 100 : null,
+  };
+}
+
+// 수급: 최근 5·20거래일 외국인·기관 순매수(주)와 외국인 연속 순매수·순매도 일수
+// 장중이면 오늘 줄(아직 집계 전일 수 있음)은 뺀다
+function flowOf(rows, live, today) {
+  if (!rows || !rows.length) return null;
+  const r = live ? rows.filter((x) => x.d !== today) : rows;
+  if (r.length < 5) return null;
+  const sum = (a, k) => a.reduce((s, x) => s + x[k], 0);
+  const r5 = r.slice(-5);
+  const r20 = r.slice(-20);
+  let streak = 0;
+  const sign = Math.sign(r[r.length - 1].f);
+  for (let i = r.length - 1; i >= 0 && sign && Math.sign(r[i].f) === sign; i--) streak++;
+  return { f5: sum(r5, 'f'), o5: sum(r5, 'o'), f20: sum(r20, 'f'), o20: sum(r20, 'o'), days20: r20.length, streak: streak * sign, last: r[r.length - 1].d };
+}
+
+// 시장: 지수 20일선 위·아래, 20일선 방향, 5일·20일 수익률
+function marketOf(idx) {
+  if (!idx || !idx.bars || idx.bars.length < 25) return null;
+  const c = idx.bars.map((b) => b.c);
+  const n = c.length;
+  const ma20 = smaAt(c, 20);
+  const ma20Prev = smaAt(c, 20, n - 6);
+  const up = c[n - 1] > ma20 && ma20 > ma20Prev;
+  const down = c[n - 1] < ma20 && ma20 < ma20Prev;
+  return {
+    name: INDEX_NAME[idx.market] || '코스피', last: c[n - 1], ma20,
+    chg5: (c[n - 1] / c[n - 6] - 1) * 100, ret20: (c[n - 1] / c[n - 21] - 1) * 100,
+    trend: up ? '상승' : down ? '하락' : '횡보',
+  };
+}
+
+// 점수표 (각 20점, 합계 100점 + 시장 조정). 규칙은 README "점수표" 참고
+function scoreOf(f, t, flow, mkt) {
+  const parts = [];
+  const add = (name, pts, why) => parts.push({ name, score: Math.max(0, Math.min(20, Math.round(pts))), max: 20, why: why.filter(Boolean).join(', ') });
+  const price = f.price;
+  // 1) 추세
+  {
+    let p = 0; const w = [];
+    if (t.align === '정배열') { p += 8; w.push('이평선 정배열'); }
+    else if (t.align === '역배열') w.push('이평선 역배열');
+    else if (t.ma20 && price > t.ma20) { p += 4; w.push('20일선 위'); }
+    else w.push('20일선 아래');
+    if (t.ma60 && price > t.ma60) { p += 4; w.push('60일선 위'); }
+    const dir = f.daily && f.daily.dir;
+    if (dir === '상승') { p += 5; w.push('일봉 중심선 상승'); } else if (dir === '횡보') { p += 3; w.push('중심선 횡보'); } else if (dir) w.push('중심선 하락');
+    if (t.ma20Slope > 0) { p += 3; w.push('20일선 오름'); }
+    add('추세', p, w);
+  }
+  // 2) 위치 (지지 근처, 과열 아님)
+  {
+    let p = 0; const w = [];
+    const b = f.daily ? f.daily.pctB : null;
+    if (b === null) w.push('%B 없음');
+    else if (b >= 100) w.push(`%B ${b} 상단 돌파·과열`);
+    else if (b > 80) { p += 1; w.push(`%B ${b} 상단 근처`); }
+    else if (b > 60) { p += 5; w.push(`%B ${b}`); }
+    else if (b >= 20) { p += 8; w.push(`%B ${b} 중간`); }
+    else if (b >= 0) { p += 4; w.push(`%B ${b} 하단 근처`); }
+    else w.push(`%B ${b} 하단 이탈`);
+    const sd = f.supportDistPct; const ar = f.avgRangePct;
+    if (sd === null || !ar) w.push('가까운 지지 없음');
+    else if (sd >= ar * 0.5 && sd <= ar * 2) { p += 8; w.push('지지까지 거리 적당'); }
+    else if (sd < ar * 0.5) { p += 4; w.push('지지 바로 위(손절 폭 좁음)'); }
+    else { p += 2; w.push('지지가 멂'); }
+    if ((f.retests || []).some((x) => x.kind === 'support')) { p += 4; w.push('돌파했던 선 시험 중'); }
+    add('위치', p, w);
+  }
+  // 3) 모멘텀
+  {
+    let p = 0; const w = [];
+    const r = t.rsi;
+    if (r === null) w.push('RSI 없음');
+    else {
+      const rr = Math.round(r);
+      if (r > 70) { p += 1; w.push(`RSI ${rr} 과열`); }
+      else if (r >= 65) { p += 5; w.push(`RSI ${rr}`); }
+      else if (r >= 45) { p += 8; w.push(`RSI ${rr} 적정`); }
+      else if (r >= 35) { p += 5; w.push(`RSI ${rr}`); }
+      else if (r >= 30) { p += 3; w.push(`RSI ${rr} 약함`); }
+      else { p += 2; w.push(`RSI ${rr} 과매도`); }
+    }
+    const m = t.macd;
+    if (m) {
+      if (m.hist > 0) { p += 4; w.push('MACD 시그널 위'); }
+      if (m.hist > m.histPrev) { p += 4; w.push('MACD 히스토그램 증가'); }
+      if (m.cross === '골든크로스') { p += 4; w.push('최근 골든크로스'); }
+      if (m.cross === '데드크로스') w.push('최근 데드크로스');
+    }
+    add('모멘텀', p, w);
+  }
+  // 4) 수급·거래량
+  {
+    let p = 0; const w = [];
+    if (!flow) { p += 6; w.push('수급 정보 없음(중립)'); }
+    else {
+      if (flow.f5 + flow.o5 > 0) { p += 6; w.push('5일 외국인+기관 순매수'); } else w.push('5일 외국인+기관 순매도');
+      if (flow.streak >= 3) { p += 3; w.push(`외국인 ${flow.streak}일 연속 순매수`); }
+      if (flow.f20 + flow.o20 > 0) { p += 3; w.push('20일 순매수'); }
+    }
+    const v = t.vol;
+    if (!v) { p += 3; w.push('거래량 정보 없음'); }
+    else if (v.up && v.ratio >= 1.5) { p += 8; w.push(`상승일 거래량 ${v.ratio.toFixed(1)}배`); }
+    else if (v.up && v.ratio >= 1) { p += 5; w.push(`상승일 거래량 ${v.ratio.toFixed(1)}배`); }
+    else if (!v.up && v.ratio >= 1.5) w.push(`하락일 거래량 ${v.ratio.toFixed(1)}배(매도 우위)`);
+    else { p += 3; w.push(`거래량 ${v.ratio.toFixed(1)}배`); }
+    add('수급', p, w);
+  }
+  // 5) 손익비 (위 저항까지 / 아래 지지까지)
+  {
+    const h = f.headroomPct; const s = f.supportDistPct;
+    let p; let why;
+    if (h === null) { p = 12; why = '위 저항 없음(신고가 구간)'; }
+    else if (s === null || s <= 0) { p = 5; why = '지지 기준 없음'; }
+    else {
+      // 지지가 너무 가까우면 그 아래 손절은 노이즈에 걸리므로, 손절 폭은 최소 평균 일중 변동폭의 절반으로 본다
+      const stop = Math.max(s, (f.avgRangePct || 0) * 0.5);
+      const rr = h / stop;
+      p = rr >= 2 ? 20 : rr >= 1.5 ? 15 : rr >= 1 ? 10 : rr >= 0.5 ? 5 : 0;
+      why = `저항 ${h.toFixed(1)}% / 손절 폭 ${stop.toFixed(1)}% = ${rr.toFixed(1)}배`;
+    }
+    add('손익비', p, [why]);
+  }
+  let total = parts.reduce((a, x) => a + x.score, 0);
+  let marketAdj = 0;
+  if (mkt && mkt.trend === '하락') { marketAdj = -10; total -= 10; }
+  total = Math.max(0, Math.min(100, total));
+  const grade = total >= 70 ? '관심' : total >= 50 ? '중립' : '주의';
+  return { total, grade, parts, marketAdj };
+}
+
+// computeFacts에 붙일 줄들 + 점수. data: { daily, val, flowRows, index }, f: computeFacts의 json
+function extraFacts(data, f, ses) {
+  const L = [];
+  const price = f.price;
+  const t = techOf(data.daily, ses.live, price);
+  const n0 = (x) => Math.round(x).toLocaleString('en-US');
+  if (t.ma5) {
+    L.push(`이평선: 5일 ${won(t.ma5)} / 20일 ${t.ma20 ? won(t.ma20) : '없음'} / 60일 ${t.ma60 ? won(t.ma60) : '없음(봉 부족)'} · ${t.align}${t.ma20Slope !== null ? ` · 20일선 5봉 ${sgn(t.ma20Slope, 1)}` : ''}`);
+  }
+  if (t.rsi !== null || t.macd) {
+    const m = t.macd;
+    L.push(`RSI(14) ${t.rsi === null ? '없음' : Math.round(t.rsi)}${m ? ` · MACD 히스토그램 ${m.hist >= 0 ? '+' : '-'}${Math.round(Math.abs(m.hist))}(${m.hist > m.histPrev ? '증가' : '감소'})${m.cross ? ` · 최근 3봉 안 ${m.cross}` : ''}` : ''}`);
+  }
+  if (t.vol) {
+    L.push(`거래량: ${md(t.vol.d)} ${t.vol.up ? '상승일' : '하락일'} 거래량이 20일 평균의 ${t.vol.ratio.toFixed(1)}배${t.vol.todayRatio !== null ? ` · 오늘(진행 중) ${t.vol.todayRatio.toFixed(1)}배` : ''}`);
+  }
+  const flow = flowOf(data.flowRows, ses.live, ses.date);
+  if (flow) {
+    const q = (x) => `${x > 0 ? '+' : x < 0 ? '-' : ''}${n0(Math.abs(x))}주`;
+    const avgV = t.vol ? t.vol.avg : 0;
+    const share = avgV > 0 ? ` (하루 평균 거래량의 ${sgn(((flow.f5 + flow.o5) / avgV) * 100, 0)})` : '';
+    L.push(`수급(${md(flow.last)}까지): 5일 외국인 ${q(flow.f5)} · 기관 ${q(flow.o5)}${share} / ${flow.days20}일 외국인 ${q(flow.f20)} · 기관 ${q(flow.o20)}${Math.abs(flow.streak) >= 2 ? ` · 외국인 ${Math.abs(flow.streak)}일 연속 ${flow.streak > 0 ? '순매수' : '순매도'}` : ''}`);
+  }
+  const v = data.val;
+  if (v && (v.per > 0 || v.pbr > 0 || v.cap > 0)) {
+    const cap = v.cap > 0 ? ` · 시가총액 약 ${n0(v.cap / 1e8)}억원` : '';
+    L.push(`가치: PER ${v.per > 0 ? v.per.toFixed(1) : '없음'} · PBR ${v.pbr > 0 ? v.pbr.toFixed(2) : '없음'}${cap} (업종마다 기준이 달라 점수에는 넣지 않음)`);
+  }
+  const mkt = marketOf(data.index);
+  if (mkt) {
+    const rel = t.ret20 !== null ? ` · 이 종목 20일 ${sgn(t.ret20, 1)}(시장 대비 ${t.ret20 - mkt.ret20 >= 0 ? '+' : ''}${(t.ret20 - mkt.ret20).toFixed(1)}%p)` : '';
+    L.push(`시장: ${mkt.name} ${mkt.last.toFixed(2)} · 20일선 ${mkt.last >= mkt.ma20 ? '위' : '아래'} · 흐름 ${mkt.trend} · 5일 ${sgn(mkt.chg5, 1)}${rel}`);
+  }
+  const score = scoreOf(f, t, flow, mkt);
+  L.push(`점수: ${score.total}/100(${score.grade}) — ${score.parts.map((p) => `${p.name} ${p.score}`).join(' · ')}${score.marketAdj ? ` · 시장 약세 ${score.marketAdj}` : ''} (코드 계산 참고 점수)`);
+  if (mkt && mkt.trend === '하락') L.push(`⚠ 시장 약세: ${mkt.name} 지수가 20일선 아래에 있고 20일선도 내려가는 중`);
+  return { lines: L, tech: t, flow, market: mkt, score };
 }
 
 // ---------------------------------------------------------------------
@@ -692,15 +995,17 @@ async function callGemini(env, payload, colo) {
 
 // ---------------------------------------------------------------------
 // AI 추천 (목록 화면) — 관심종목의 일봉 판단 재료를 비교해 지금 들어가기 좋아 보이는 종목 고르기
-// 종목당 KIS 호출 1회(일봉만, 60분봉 제외 → Worker 요청 수 한도 안). 보유 수량·금액은 받지 않음(보유 여부만)
+// 종목당 KIS 호출 2회(일봉 + 수급, 60분봉 제외) + 시장 지수 최대 2회(KV 20분 저장) → 15종목이어도 Worker 요청 수 한도(무료 50) 안. 보유 수량·금액은 받지 않음(보유 여부만)
 // ---------------------------------------------------------------------
 const RECOMMEND_PROMPT = `너는 한국 주식 스윙 매매를 돕는 신중한 분석 도우미다.
 아래 [종목별 사실]은 사용자가 고른 관심종목의 일봉 기준 판단 재료다. 이 숫자만 사용하고, 목록에 없는 가격·뉴스·실적·일정은 만들지 말라.
 할 일: 지금(다음 거래일 포함) 새로 들어가기 좋아 보이는 종목을 최대 3개, 좋은 순서로 골라라. 좋은 자리가 없으면 억지로 고르지 말고 "지금은 추천할 종목 없음"이라고 써라.
+[종목별 사실]은 코드가 매긴 점수(100점) 높은 순서로 되어 있다. 점수 높은 순을 기본으로 고르되, 점수와 다르게 고르거나 빼면 그 이유를 한 줄로 쓸 것. 점수 50 미만('주의')은 추천하지 말 것.
+추천 이유에는 점수 근거(추세·위치·모멘텀·수급·손익비 중 강한 것)와 이평선·RSI·거래량·수급 숫자를 한두 개 인용할 것. '⚠ 시장 약세'가 있으면 비중을 줄이라는 말을 붙일 것.
 좋은 진입 자리 기준: 일봉 중심선이 상승 또는 횡보 + 현재가가 가까운 지지선 근처(지지까지 거리가 평균 일중 변동폭의 0.5~2배) + 위 저항까지 헤드룸이 지지까지 거리보다 큼. 상단 돌파·과열(%B 100 이상), 중심선 하락 중 하단 이탈은 피할 것.
 답변 형식(제목 그대로):
 추천 종목: 종목마다 아래 4줄
-■ 종목명 (보유 중이면 "· 보유 중" 표시)
+■ 종목명 · 점수 N점 (보유 중이면 "· 보유 중" 표시)
 - 매수 추천가: 1차 X원 · 2차 Y원 (어느 지지선인지, 진입 조건 한 줄)
 - 손절: 종가 Z원 이하로 마감하면 손절 (1차 매수가 대비 -n%)
 - 매도 목표: 1차 W원 (어느 저항선인지, 1차 매수가 대비 +m%) · 추천 이유 한 줄
@@ -710,7 +1015,7 @@ const RECOMMEND_PROMPT = `너는 한국 주식 스윙 매매를 돕는 신중한
 const RECOMMEND_HEADINGS = ['추천 종목', '지금은 피할 종목'];
 const RECOMMEND_GEN_CONFIG = { temperature: 0.3, maxOutputTokens: 1200 };
 // 추천 비교에 쓸 판단 재료 줄만 (시가·고가 등은 빼서 입력을 줄임)
-const KEEP_FACT = /^(현재가 |일봉 BB|현재가는 일봉|최근 20거래일|위 저항|아래 지지|다음 저항까지|최근 20일 평균|⚠ 손절 폭)|시험 중/;
+const KEEP_FACT = /^(현재가 |일봉 BB|현재가는 일봉|최근 20거래일|위 저항|아래 지지|다음 저항까지|최근 20일 평균|⚠ 손절 폭|이평선|RSI|거래량|수급|가치|시장|점수|⚠ 시장)|시험 중/;
 
 async function handleRecommend(request, env, origin) {
   if (!aiReady(env)) return json({ error: AI_NOT_READY }, 400, origin);
@@ -721,26 +1026,38 @@ async function handleRecommend(request, env, origin) {
   if (items.length === 0) return json({ error: '추천할 관심종목이 없습니다' }, 400, origin);
 
   const token = await getToken(env);
-  const blocks = [];
+  const found = [];
   const failed = [];
   const allowed = new Set();
+  const indexes = {}; // 시장별 지수는 한 번만
   let session = '';
   for (let k = 0; k < items.length; k++) {
     const it = items[k];
     const name = String(it.name || it.code).slice(0, 40);
+    const market = it.market === 'KOSDAQ' ? 'KOSDAQ' : 'KOSPI';
     if (k) await sleep(callGap(env));
     try {
       const d = await fetchDaily(env, token, it.code);
-      const f = computeFacts({ price: d.price, change: d.change, daily: d.bars, h60: [] });
+      let flowRows = null;
+      try { await sleep(callGap(env)); flowRows = await fetchInvestor(env, token, it.code); } catch {}
+      if (!(market in indexes)) {
+        try { await sleep(callGap(env)); indexes[market] = await fetchIndex(env, token, market); } catch { indexes[market] = null; }
+      }
+      const f = computeFacts({ price: d.price, change: d.change, daily: d.bars, h60: [], val: d.val, flowRows, index: indexes[market] });
       if (!session) session = f.lines[0];
       const lines = f.lines.filter((l) => KEEP_FACT.test(l));
-      blocks.push(`■ ${name} (${it.code})${it.owned ? ' · 보유 중' : ''}\n${lines.map((l) => `- ${l}`).join('\n')}`);
+      const sc = f.json.score;
+      found.push({ sc, block: `■ ${name} (${it.code})${it.owned ? ' · 보유 중' : ''} — 점수 ${sc.total}(${sc.grade})\n${lines.map((l) => `- ${l}`).join('\n')}`,
+        row: { code: it.code, name, total: sc.total, grade: sc.grade, parts: sc.parts.map((x) => ({ name: x.name, score: x.score, why: x.why })), marketAdj: sc.marketAdj } });
       for (const v of pricesIn(lines.join('\n'), 0, false)) allowed.add(v);
     } catch (e) {
       failed.push(`${name}: ${String(e.message || e).slice(0, 80)}`);
     }
   }
-  if (!blocks.length) return json({ error: `시세를 가져오지 못했습니다 (${failed.join(' / ')})` }, 502, origin);
+  if (!found.length) return json({ error: `시세를 가져오지 못했습니다 (${failed.join(' / ')})` }, 502, origin);
+  found.sort((a, b) => b.sc.total - a.sc.total);
+  const blocks = found.map((x) => x.block);
+  const scores = found.map((x) => x.row);
 
   const sent = `[기준] ${session}\n\n[종목별 사실]\n${blocks.join('\n\n')}${failed.length ? `\n\n(조회 실패로 제외: ${failed.map((x) => x.split(':')[0]).join(', ')})` : ''}`;
   const model = env.GEMINI_MODEL || GEMINI_MODEL_DEFAULT;
@@ -755,10 +1072,10 @@ async function handleRecommend(request, env, origin) {
     },
     fixHint: '가격은 반드시 [종목별 사실]에 있는 숫자만 그대로 쓸 것.',
   });
-  if (r.error) return json({ ...r, model, sent, retries: 0 }, r.rateLimited ? 429 : 502, origin);
+  if (r.error) return json({ ...r, model, sent, retries: 0, scores }, r.rateLimited ? 429 : 502, origin);
   const warnings = [...r.warnings];
   if (failed.length) warnings.push(`⚠ 조회 실패로 제외: ${failed.join(' / ')}`);
-  return json({ text: withDisclaimer(r.answer), model, sent, retries: r.retries, warnings }, 200, origin);
+  return json({ text: withDisclaimer(r.answer), model, sent, retries: r.retries, warnings, scores }, 200, origin);
 }
 
 // ---------------------------------------------------------------------
@@ -766,7 +1083,8 @@ async function handleRecommend(request, env, origin) {
 // 사용자 메시지 = [사실](판단 재료) + [사용자 계획] + [이벤트] + [이전 대화 요약] + [질문]
 // ---------------------------------------------------------------------
 const ADVISOR_BASE = `너는 한국 주식 스윙 매매를 돕는 신중한 분석 도우미다.
-반드시 아래 [사실] 목록에 있는 숫자·날짜만 사용하라. 목록에 없는 가격, 뉴스, 실적, 일정은 만들지 말고 필요하면 "확인 필요"라고 써라.`;
+반드시 아래 [사실] 목록에 있는 숫자·날짜만 사용하라. 목록에 없는 가격, 뉴스, 실적, 일정은 만들지 말고 필요하면 "확인 필요"라고 써라.
+[사실]의 이평선·RSI·MACD·거래량·수급·시장 줄도 근거로 쓰고, '점수' 줄은 코드가 매긴 참고 점수다. 결론이 점수와 다르면(예: 점수는 높은데 대기) 이유를 밝혀라.`;
 const ADVISOR_TAIL = `마지막 줄: "참고용 정보이며 투자 판단과 책임은 본인에게 있습니다."`;
 
 // 종합 판단 형식

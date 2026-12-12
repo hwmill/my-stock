@@ -72,6 +72,16 @@
   .msg.error { background:#3a1c22; color:#ffb3b3; }
   .ansMeta { color:var(--sub); font-size:11px; margin-top:8px; border-top:1px solid var(--line); padding-top:6px; white-space:normal; }
   .sent { white-space:pre-wrap; word-break:break-word; font-size:12px; line-height:1.5; color:var(--text); margin:8px 0 0; max-height:360px; overflow:auto; }
+  /* 점수표 (코드 계산 참고 점수) */
+  .scoreTbl { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px; white-space:normal; }
+  .scoreTbl + .note { white-space:normal; }
+  .scoreTbl td { padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .scoreTbl .sc { width:52px; text-align:right; font-weight:800; font-size:16px; }
+  .scoreTbl .parts { color:var(--sub); font-size:11px; margin-top:2px; }
+  .g-관심 { color:#7fd99a; } .g-중립 { color:#ffd27a; } .g-주의 { color:var(--up); }
+  .bar { height:5px; background:var(--line); border-radius:3px; margin-top:4px; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--accent); }
+  .scoreCard .why { list-style:none; padding:0; margin:8px 0 0; font-size:13px; }
+  .scoreCard .why li { padding:4px 0; border-bottom:1px solid var(--line); }
   .warnLine { background:#4a3a14; color:#ffd27a; border-radius:8px; padding:6px 8px; margin-bottom:8px; font-size:13px; white-space:normal; }
   .mdt { border-collapse:collapse; width:100%; margin:4px 0; font-size:13px; white-space:normal; }
   .mdt td { border:1px solid var(--line); padding:4px 6px; vertical-align:top; }
@@ -179,6 +189,8 @@
       <div class="chart small" id="c1"></div>
       <div class="stats" id="st1"></div>
     </div>
+
+    <div class="card scoreCard" id="scoreBox" hidden></div>
 
     <details class="card facts" id="factsBox" hidden>
       <summary><b>📋 판단 재료</b> <span class="note" style="margin:0">코드가 미리 계산한 숫자 (AI는 이것만 인용)</span></summary>
@@ -332,14 +344,16 @@ async function analyze() {
   if (!watch.length) return;
   $('analyze').disabled = true; $('analyze').textContent = '추천 중…';
   $('aiBox').hidden = false; $('aiMeta').hidden = true;
-  $('aiText').textContent = `관심종목 ${watch.length}개의 일봉을 모아 비교하는 중입니다… (10~30초)`;
+  $('aiText').textContent = `관심종목 ${watch.length}개의 일봉·수급을 모아 점수를 매기는 중입니다… (10~40초)`;
+  await loadStocks().catch(() => null);
   try {
     const data = await call('/recommend', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       // 보유 여부만 보냄 (매수가·수량은 안 보냄)
-      body: JSON.stringify({ items: watch.map((w) => ({ code: w.code, name: w.name, owned: !!w.buy })) }),
+      // 시장(코스피·코스닥)은 종목 목록에서 찾아 보냄 → 시장 흐름 비교용
+      body: JSON.stringify({ items: watch.map((w) => ({ code: w.code, name: w.name, owned: !!w.buy, market: marketOfCode(w.code) })) }),
     });
-    $('aiText').innerHTML = (data.warnings || []).map((x) => `<div class="warnLine">${esc(x)}</div>`).join('') + mdLite(data.text);
+    $('aiText').innerHTML = scoreTable(data.scores) + (data.warnings || []).map((x) => `<div class="warnLine">${esc(x)}</div>`).join('') + mdLite(data.text);
     $('aiMeta').textContent = `모델: ${data.model || '?'} · 재요청 ${data.retries || 0}회 · 일봉 기준`;
     $('aiMeta').hidden = false;
   } catch (e) {
@@ -486,7 +500,8 @@ async function loadChart() {
   const code = cur.code;
   $('dRefresh').disabled = true;
   try {
-    const data = await call('/chart?code=' + encodeURIComponent(code));
+    await loadStocks().catch(() => null);
+    const data = await call('/chart?code=' + encodeURIComponent(code) + '&market=' + marketOfCode(code));
     if (!cur || cur.code !== code) return; // 그새 다른 종목으로 이동
     cur.data = data;
     renderDetail();
@@ -517,6 +532,15 @@ function renderDetail() {
   $('lg1').innerHTML = legendHtml(cur.stD);   $('st1').innerHTML = statChips(cur.stD);
 
   const f = data.facts;
+  const sc = f && f.json && f.json.score;
+  $('scoreBox').hidden = !sc;
+  if (sc) {
+    $('scoreBox').innerHTML = `<div style="display:flex;align-items:baseline;gap:8px"><b>🧮 점수</b>
+      <span class="g-${sc.grade}" style="font-size:22px;font-weight:800">${sc.total}</span><span class="g-${sc.grade}">${sc.grade}</span>
+      <span class="note" style="margin:0 0 0 auto">코드 계산 참고 점수</span></div>
+      <ul class="why">${sc.parts.map((p) => `<li><b>${p.name} ${p.score}</b>/20 · <span class="note" style="margin:0">${esc(p.why)}</span></li>`).join('')}
+      ${sc.marketAdj ? `<li class="g-주의"><b>시장 약세 ${sc.marketAdj}</b></li>` : ''}</ul>`;
+  }
   $('factsBox').hidden = !f;
   if (f) {
     $('factsList').innerHTML = f.error
@@ -771,6 +795,19 @@ async function loadStocks() {
     } catch {}
   }
   return null;
+}
+// 종목 목록(stocks.json)에서 시장 찾기. 목록이 없거나 못 찾으면 코스피로 봄
+function marketOfCode(code) {
+  const s = stockList && stockList.items.find((x) => x.code === code);
+  return s ? s.market : 'KOSPI';
+}
+// AI 추천 위 점수표 (점수 높은 순, Worker가 정렬해 보냄)
+function scoreTable(scores) {
+  if (!scores || !scores.length) return '';
+  return `<table class="scoreTbl"><tbody>${scores.map((x) => `<tr><td><b>${esc(x.name)}</b>
+    <div class="parts">${x.parts.map((p) => `${p.name} ${p.score}`).join(' · ')}${x.marketAdj ? ` · 시장 ${x.marketAdj}` : ''}</div>
+    <div class="bar"><i style="width:${x.total}%"></i></div></td>
+    <td class="sc g-${x.grade}">${x.total}<div style="font-size:11px;font-weight:600">${x.grade}</div></td></tr>`).join('')}</tbody></table><div class="note" style="margin:-4px 0 10px">점수는 코드가 정한 규칙으로 매긴 참고 점수예요(70↑ 관심 · 50↑ 중립 · 50↓ 주의). 매수·매도 신호가 아닙니다.</div>`;
 }
 const watchLines = () => store.get('watch', DEFAULT_WATCH).split('\n').map((l) => l.trim()).filter(Boolean);
 function setWatchLines(lines) {
