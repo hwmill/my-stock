@@ -134,6 +134,8 @@
     <input id="q" type="search" placeholder="종목 이름·초성·코드 (예: 삼성, ㅅㅅㅈㅈ, 005930)" autocomplete="off">
     <div id="qmsg" class="note"></div>
     <ul id="qres" class="qres"></ul>
+    <button id="kisWatch" style="width:100%;margin-top:10px">📥 한국투자 앱 관심종목 가져오기</button>
+    <div id="kisBox" hidden></div>
     <h3>내 관심종목 (순서 ▲▼ · 빼기 ✕)</h3>
     <ul id="wl" class="wl"></ul>
     <div class="note">바꾸면 바로 저장돼요(이 폰에만). 매수가·손절가는 종목 상세 화면 '내 보유' 칸에 적으세요.</div>
@@ -852,6 +854,45 @@ $('manageBtn').onclick = () => {
   if (!box.hidden) { drawWatchList(); $('q').focus(); loadStocks(); }
 };
 $('q').addEventListener('input', search);
+
+// 한국투자 앱 관심종목 가져오기: 그룹을 골라 없는 종목만 추가 (빼거나 바꾸지는 않음)
+let kisGroups = [];
+$('kisWatch').onclick = async () => {
+  const box = $('kisBox');
+  box.hidden = false;
+  box.innerHTML = '<div class="note">한국투자 관심종목을 불러오는 중…</div>';
+  try {
+    const [data] = await Promise.all([call('/kis-watch'), loadStocks().catch(() => null)]);
+    kisGroups = data.groups || [];
+    if (!kisGroups.length) { box.innerHTML = '<div class="note">한국투자 앱에 관심종목 그룹이 없어요.</div>'; return; }
+    const have = new Set(watchLines().map(codeOfLine));
+    box.innerHTML = kisGroups.map((g, i) => {
+      const dom = g.items.filter((x) => !stockList || stockList.items.some((s) => s.code === x.code));
+      const add = dom.filter((x) => !have.has(x.code)).length;
+      return `<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-g="${i}" ${add ? 'checked' : ''} style="width:auto">
+        <span><b>${esc(g.name || g.code)}</b> <span class="cd">${dom.length}종목 · 새로 ${add}개${g.error ? ` · 오류: ${esc(g.error)}` : ''}${g.items.length > dom.length ? ` · 국내 상장 아님 ${g.items.length - dom.length}개 제외` : ''}</span></span></label>`;
+    }).join('') + '<button id="kisAdd" class="primary" style="width:100%;margin-top:10px">고른 그룹의 새 종목 추가</button>';
+    $('kisAdd').onclick = () => {
+      const lines = watchLines();
+      const have2 = new Set(lines.map(codeOfLine));
+      let n = 0;
+      box.querySelectorAll('input[data-g]:checked').forEach((c) => {
+        for (const x of kisGroups[+c.dataset.g].items) {
+          const s = stockList && stockList.items.find((y) => y.code === x.code);
+          if (stockList && !s) continue; // 국내 상장 종목만
+          if (have2.has(x.code)) continue;
+          have2.add(x.code);
+          lines.push(`${(s ? s.name : x.name || x.code).replace(/,/g, ' ')},${x.code},,,`);
+          n++;
+        }
+      });
+      box.innerHTML = `<div class="note">${n ? `${n}개를 추가했어요.` : '새로 넣을 종목이 없어요.'}</div>`;
+      if (n) setWatchLines(lines);
+    };
+  } catch (e) {
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+};
 $('qres').onclick = (e) => {
   const code = e.target.dataset?.add;
   if (!code) return;

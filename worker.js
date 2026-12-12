@@ -3,7 +3,7 @@
 // - 한국투자증권(KIS) Open API로 국내 주식·ETF 시세(현재가·일봉·분봉)만 조회합니다.
 // - 주문·잔고·계좌 API는 일부러 넣지 않았습니다.
 // - 키는 코드에 없습니다. Cloudflare 대시보드의 Secret에서 읽습니다.
-// - 주소: GET /price, GET /chart, GET /facts, POST /recommend, POST /ask
+// - 주소: GET /price, GET /chart, GET /facts, GET /kis-watch, POST /recommend, POST /ask
 // - 판단 재료에 이평선·RSI·MACD·거래량·수급(외국인·기관)·PER/PBR·시장 흐름과 점수표(코드 계산)를 넣습니다.
 //
 // 필요한 설정 (Settings → Variables and Secrets)
@@ -15,6 +15,7 @@
 //   RELAY_SECRET   (Secret) AI용. Apps Script 스크립트 속성 RELAY_SECRET과 같은 값
 //   GEMINI_API_KEY (Secret) 선택. RELAY_URL이 없을 때만 Gemini를 직접 호출 (지역 차단될 수 있음)
 //   GEMINI_MODEL   (Text)   선택. 비우면 아래 GEMINI_MODEL_DEFAULT
+//   KIS_HTS_ID     (Secret) 선택. 한국투자 HTS ID — 앱 관심종목 가져오기(GET /kis-watch)에만 씀
 // 필요한 바인딩 (Settings → Bindings → KV namespace)
 //   TOKEN_KV  : 접근토큰 재사용 + 지난 날짜 60분봉 저장소
 // =====================================================================
@@ -1325,6 +1326,39 @@ function tradePicks(text) {
   };
 }
 
+// ---------------------------------------------------------------------
+// 한국투자 앱(HTS·MTS) 관심종목 가져오기 — 조회만, 앱 쪽 관심종목은 바꾸지 않음
+// ① 관심종목 그룹조회(HHKCM113004C7) → ② 그룹별 종목조회(HHKCM113004C6). 한국투자 공식 예제
+// (open-trading-api examples_llm/domestic_stock/intstock_*)와 같은 입력값. 사용자 ID = HTS ID(Secret KIS_HTS_ID)
+// 모의투자 키로 되는지는 공식 문서에 없음(확인 필요) → 실패하면 한국투자가 준 메시지를 그대로 보여 줌
+// ---------------------------------------------------------------------
+const MAX_WATCH_GROUPS = 20;
+async function handleKisWatch(request, env, origin) {
+  if (!env.KIS_HTS_ID) return json({ error: 'KIS_HTS_ID(한국투자 HTS ID)가 설정되지 않았습니다. README "앱 관심종목 가져오기" 참고' }, 400, origin);
+  const token = await getToken(env);
+  const g = await kisGet(env, token, '/uapi/domestic-stock/v1/quotations/intstock-grouplist', 'HHKCM113004C7', {
+    TYPE: '1', FID_ETC_CLS_CODE: '00', USER_ID: env.KIS_HTS_ID,
+  });
+  const groups = (g.output2 || []).filter((x) => x && x.inter_grp_code).slice(0, MAX_WATCH_GROUPS);
+  const out = [];
+  for (const grp of groups) {
+    await sleep(callGap(env));
+    try {
+      const d = await kisGet(env, token, '/uapi/domestic-stock/v1/quotations/intstock-stocklist-by-group', 'HHKCM113004C6', {
+        TYPE: '1', USER_ID: env.KIS_HTS_ID, DATA_RANK: '', INTER_GRP_CODE: grp.inter_grp_code, INTER_GRP_NAME: '',
+        HTS_KOR_ISNM: '', CNTG_CLS_CODE: '', FID_ETC_CLS_CODE: '4',
+      });
+      const items = (d.output2 || [])
+        .filter((x) => x && x.jong_code)
+        .map((x) => ({ code: String(x.jong_code).trim(), name: String(x.hts_kor_isnm || '').trim(), market: String(x.fid_mrkt_cls_code || '').trim() }));
+      out.push({ code: grp.inter_grp_code, name: String(grp.inter_grp_name || '').trim(), items });
+    } catch (e) {
+      out.push({ code: grp.inter_grp_code, name: String(grp.inter_grp_name || '').trim(), items: [], error: String(e.message || e).slice(0, 120) });
+    }
+  }
+  return json({ at: new Date().toISOString(), groups: out }, 200, origin);
+}
+
 async function handleAsk(request, env, origin) {
   if (!aiReady(env)) return json({ error: AI_NOT_READY }, 400, origin);
   const body = await request.json().catch(() => ({}));
@@ -1399,6 +1433,7 @@ export default {
       if (request.method === 'GET' && pathname === '/price') return await handlePrice(request, env, origin);
       if (request.method === 'GET' && pathname === '/chart') return await handleChart(request, env, origin);
       if (request.method === 'GET' && pathname === '/facts') return await handleFacts(request, env, origin);
+      if (request.method === 'GET' && pathname === '/kis-watch') return await handleKisWatch(request, env, origin);
       if (request.method === 'POST' && pathname === '/recommend') return await handleRecommend(request, env, origin);
       if (request.method === 'POST' && pathname === '/ask') return await handleAsk(request, env, origin);
       return json({ error: '없는 주소입니다' }, 404, origin);
