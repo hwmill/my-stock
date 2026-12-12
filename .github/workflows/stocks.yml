@@ -1,0 +1,25 @@
+# 종목 이름 검색용 전 종목 목록(stocks.json)을 매주 새로 받아 커밋한다.
+# Actions 탭 → "종목 목록 갱신" → Run workflow 로 바로 실행할 수도 있다.
+name: 종목 목록 갱신
+on:
+  schedule:
+    - cron: '17 22 * * 0'  # 매주 월요일 07:17 KST (UTC 일요일 22:17)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/make-stocks.py
+      - name: 바뀌었으면 커밋
+        run: |
+          if git diff --quiet -- stocks.json && git ls-files --error-unmatch stocks.json >/dev/null 2>&1; then
+            echo "바뀐 것 없음"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add stocks.json
+          git commit -m "종목 목록 갱신"
+          git push

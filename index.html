@@ -95,6 +95,15 @@
   .posGrid input { margin-top:4px; padding:8px; font-size:15px; font-weight:700; }
   .posGrid label.entry { color:#7fd99a; } .posGrid label.sell { color:var(--up); } .posGrid label.stop { color:var(--down); }
   .pickBtn { margin-top:8px; padding:8px 10px; font-size:13px; font-weight:600; border-radius:10px; width:100%; background:#2a3a24; color:#cfe8c0; }
+  /* 종목 관리: 이름 검색으로 추가, 순서·삭제 */
+  #manage .qres, #manage .wl { list-style:none; margin:8px 0 0; padding:0; }
+  #manage li { display:flex; align-items:center; gap:8px; padding:9px 4px; border-bottom:1px solid var(--line); }
+  #manage li .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #manage li .cd { color:var(--sub); font-size:12px; }
+  #manage li button { flex:0 0 auto; padding:6px 10px; font-size:13px; border-radius:8px; }
+  #manage li button.add { background:var(--accent); }
+  #manage li.has { opacity:.5; }
+  #manage h3 { margin:14px 0 0; font-size:14px; color:var(--sub); }
 </style>
 </head>
 <body>
@@ -109,6 +118,15 @@
   <div class="btns">
     <button id="refresh" class="primary">새로고침</button>
     <button id="analyze">AI 추천</button>
+    <button id="manageBtn" style="flex:0 0 auto">＋ 종목</button>
+  </div>
+  <div id="manage" class="card" hidden style="margin-bottom:12px">
+    <input id="q" type="search" placeholder="종목 이름·초성·코드 (예: 삼성, ㅅㅅㅈㅈ, 005930)" autocomplete="off">
+    <div id="qmsg" class="note"></div>
+    <ul id="qres" class="qres"></ul>
+    <h3>내 관심종목 (순서 ▲▼ · 빼기 ✕)</h3>
+    <ul id="wl" class="wl"></ul>
+    <div class="note">바꾸면 바로 저장돼요(이 폰에만). 매수가·손절가는 종목 상세 화면 '내 보유' 칸에 적으세요.</div>
   </div>
   <div id="list"></div>
   <div class="note">종목을 누르면 60분봉·일봉 볼린저밴드와 AI 질문 화면이 열립니다.</div>
@@ -121,10 +139,10 @@
     <input id="workerUrl" placeholder="https://my-stock.아이디.workers.dev" inputmode="url">
     <label>접속 PIN (Cloudflare에 넣은 ACCESS_PIN과 같게)</label>
     <input id="pin" type="password" inputmode="numeric">
-    <label>관심종목 — 한 줄에 하나: 이름,코드,매수가,손절가,익절가 (뒤 3개는 비워도 됨)</label>
-    <textarea id="watch"></textarea>
+    <details><summary class="note">관심종목 직접 편집 (한 줄에 하나: 이름,코드,매수가,손절가,익절가)</summary>
+    <textarea id="watch"></textarea></details>
     <div class="btns"><button id="save" class="primary">저장</button></div>
-    <div class="note">매수가·손절가·익절가는 이 폰 브라우저에만 저장됩니다. 종목 상세 화면 맨 위 '내 보유' 칸에 적은 값이 있으면 그 값이 우선합니다. 종목코드는 증권 앱에서 한 번 확인하세요.</div>
+    <div class="note">매수가·손절가·익절가는 이 폰 브라우저에만 저장됩니다. 종목 상세 화면 맨 위 '내 보유' 칸에 적은 값이 있으면 그 값이 우선합니다. 종목은 위 '＋ 종목'에서 이름으로 찾아 넣을 수 있어요.</div>
   </details>
 </main>
 </div>
@@ -731,6 +749,89 @@ $('save').onclick = () => {
 };
 $('refresh').onclick = refresh;
 $('analyze').onclick = analyze;
+
+// ---------------------------------------------------------------------
+// 종목 관리: 전 종목 목록(stocks.json, GitHub Action이 매주 갱신)에서 이름·초성·코드로 찾아 추가
+// 관심종목은 예전과 같은 'watch' 글(이름,코드,매수가,손절가,익절가)로 저장 → 다른 기능은 그대로
+// ---------------------------------------------------------------------
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choOf = (t) => [...t].map((c) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? CHO[Math.floor(k / 588)] : c; }).join('');
+const norm = (t) => String(t).toLowerCase().replace(/\s+/g, '');
+let stockList = null;
+async function loadStocks() {
+  if (stockList) return stockList;
+  // 같은 주소(GitHub Pages)에 먼저, 아직 배포 전이면 저장소 원본에서
+  for (const url of ['stocks.json', 'https://raw.githubusercontent.com/hwmill/my-stock/main/stocks.json']) {
+    try {
+      const r = await fetch(url, { cache: 'no-cache' });
+      if (!r.ok) continue;
+      const d = await r.json();
+      stockList = { updated: d.updated, items: d.items.map(([code, name, market, group]) => ({ code, name, market, etf: group === 'EF', key: norm(name), cho: choOf(norm(name)) })) };
+      return stockList;
+    } catch {}
+  }
+  return null;
+}
+const watchLines = () => store.get('watch', DEFAULT_WATCH).split('\n').map((l) => l.trim()).filter(Boolean);
+function setWatchLines(lines) {
+  store.set('watch', lines.join('\n'));
+  $('watch').value = lines.join('\n');
+  drawWatchList();
+  refresh();
+}
+const codeOfLine = (l) => (l.split(',')[1] || '').trim();
+function drawWatchList() {
+  const lines = watchLines();
+  $('wl').innerHTML = lines.map((l, i) => {
+    const [name, code] = l.split(',').map((x) => (x || '').trim());
+    return `<li><span class="nm">${esc(name)} <span class="cd">${esc(code)}</span></span>
+      <button data-up="${i}" ${i ? '' : 'disabled'} aria-label="위로">▲</button><button data-down="${i}" ${i < lines.length - 1 ? '' : 'disabled'} aria-label="아래로">▼</button><button data-del="${i}" aria-label="빼기">✕</button></li>`;
+  }).join('') || '<li class="note">관심종목이 없습니다. 위에서 찾아 넣으세요.</li>';
+}
+async function search() {
+  const q = norm($('q').value);
+  if (!q) { $('qres').innerHTML = ''; $('qmsg').textContent = ''; return; }
+  const list = await loadStocks();
+  if (!list) { $('qmsg').textContent = '종목 목록을 아직 못 받았어요. 설정 아래 직접 편집에 "이름,코드"로 넣을 수 있어요.'; return; }
+  const onlyCho = /^[ㄱ-ㅎ]+$/.test(q);
+  const scored = [];
+  for (const s of list.items) {
+    let sc = -1;
+    if (s.code === q || s.key === q) sc = 0;
+    else if (s.code.startsWith(q) || s.key.startsWith(q)) sc = 1;
+    else if (s.key.includes(q)) sc = 2;
+    else if (onlyCho && s.cho.includes(q)) sc = s.cho.startsWith(q) ? 3 : 4;
+    if (sc >= 0) scored.push([sc, s]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length);
+  const have = new Set(watchLines().map(codeOfLine));
+  $('qmsg').textContent = scored.length ? (scored.length > 30 ? `${scored.length}개 중 30개 · 더 길게 적어 보세요` : '') : '찾는 종목이 없어요';
+  $('qres').innerHTML = scored.slice(0, 30).map(([, s]) => `<li class="${have.has(s.code) ? 'has' : ''}"><span class="nm">${esc(s.name)} <span class="cd">${s.code} · ${s.etf ? 'ETF' : s.market}</span></span>
+    ${have.has(s.code) ? '<span class="cd">있음</span>' : `<button class="add" data-add="${s.code}">추가</button>`}</li>`).join('');
+}
+$('manageBtn').onclick = () => {
+  const box = $('manage');
+  box.hidden = !box.hidden;
+  if (!box.hidden) { drawWatchList(); $('q').focus(); loadStocks(); }
+};
+$('q').addEventListener('input', search);
+$('qres').onclick = (e) => {
+  const code = e.target.dataset?.add;
+  if (!code) return;
+  const s = stockList.items.find((x) => x.code === code);
+  setWatchLines([...watchLines(), `${s.name.replace(/,/g, ' ')},${s.code},,,`]);
+  search();
+};
+$('wl').onclick = (e) => {
+  const d = e.target.dataset || {};
+  const lines = watchLines();
+  if (d.up) { const i = +d.up; [lines[i - 1], lines[i]] = [lines[i], lines[i - 1]]; }
+  else if (d.down) { const i = +d.down; [lines[i + 1], lines[i]] = [lines[i], lines[i + 1]]; }
+  else if (d.del) { const i = +d.del; if (!confirm(`${lines[i].split(',')[0]}을(를) 관심종목에서 뺄까요?`)) return; lines.splice(i, 1); }
+  else return;
+  setWatchLines(lines);
+  search();
+};
 
 loadSettings();
 if (store.get('workerUrl', '') && store.get('pin', '')) refresh();
