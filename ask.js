@@ -114,8 +114,12 @@ function cardHtml(c, q) {
 }
 function sourceLine(list) {
   if (!list || !list.length) return '';
-  const bad = list.filter((s) => !s.ok);
-  return `<div class="ansMeta">확인한 자료: ${[...new Set(list.filter((s) => s.ok).map((s) => s.label))].map(esc).join(', ') || '없음'} (한국투자)${bad.length ? `<br>못 본 자료: ${bad.map((s) => esc(`${s.stock} ${s.label}${s.note ? ` — ${s.note}` : ''}`)).join(' / ')}` : ''}</div>`;
+  return `<div class="ansMeta">확인한 자료: ${[...new Set(list.filter((s) => s.ok).map((s) => s.label))].map(esc).join(', ') || '없음'} (한국투자)</div>`;
+}
+// 못 본 자료와 이유는 답 바로 아래에 (맨 아래에 두면 놓치기 쉬움)
+function missLine(list) {
+  const bad = (list || []).filter((s) => !s.ok);
+  return bad.length ? `<div class="warnLine">못 본 자료: ${bad.map((s) => esc(`${s.stock} ${s.label}${s.note ? ` — ${s.note}` : ''}`)).join(' / ')}</div>` : '';
 }
 
 // ---------------------------------------------------------------------
@@ -132,7 +136,7 @@ function drawAsk() {
     ? askLog.map((m, i) => (m.role === 'user' ? `<div class="msg user">${esc(m.text)}</div>`
       : m.pending ? `<div class="msg model">${esc(m.text)}</div>`
         : `<div class="msg model${m.error ? ' error' : ''}">${(m.warnings || []).map((w) => `<div class="warnLine">${esc(w)}</div>`).join('')}${m.error ? esc(m.text) : mdLite(m.text).replace(/^(<b>)?(한 줄 답|근거|다르게 볼 점|확인할 것)/gm, (_, b, t) => `${b || ''}<b class="hd">${t}</b>`)}</div>
-        ${(m.cards || []).map((c) => cardHtml(c, askPrev(i))).join('')}${sourceLine(m.sources)}
+        ${missLine(m.sources)}${(m.cards || []).map((c) => cardHtml(c, askPrev(i))).join('')}${sourceLine(m.sources)}
         ${m.error ? '' : `<div class="qs"><button data-note="${i}">${m.noted ? '⭐ 노트에 있음' : '☆ 노트에 저장'}</button>${i === askLog.length - 1 ? (m.next || []).map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('') : ''}</div>`}`)).join('')
     : `<div class="card"><b>궁금한 걸 그대로 물어보세요</b><div class="note">종목 이름을 넣으면 시세·실적·뉴스 제목·증권사 의견·수급을 찾아 근거와 함께 답해요. 국내 상장 종목만 돼요.</div><div class="qs" style="margin-top:10px">${EXAMPLES().map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
   $('askCtx').innerHTML = askCtx.length ? `이어서 묻는 종목: ${askCtx.map((s) => `<button data-drop="${esc(s.code)}" aria-label="${esc(s.name)} 빼기">${esc(s.name)} ✕</button>`).join('')}` : '';

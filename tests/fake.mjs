@@ -29,6 +29,7 @@ export function install(opts = {}) {
   const ok = (o) => new Response(JSON.stringify({ rt_cd: '0', ...o }));
   globalThis.fetch = async (u, init = {}) => {
     const url = new URL(String(u));
+    if (url.host === 'fcm.googleapis.com') { calls.push({ tr: 'push', url, body: init.body, headers: init.headers }); return new Response('', { status: opts.pushStatus || 201 }); }
     const tr = (init.headers || {}).tr_id || url.pathname;
     calls.push({ tr, url, body: init.body });
     if (url.pathname.endsWith('/tokenP')) return new Response(JSON.stringify({ access_token: 't', expires_in: 86400 }));
@@ -51,6 +52,16 @@ export function install(opts = {}) {
     throw new Error('가짜 응답 없음: ' + tr);
   };
   return { calls, restore: () => { globalThis.fetch = orig; } };
+}
+// 메모리 KV와 자동 실행(Cron) 흉내
+export function fakeKv() {
+  const m = new Map();
+  return { m, get: async (k, t) => { const v = m.get(k); return v === undefined ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { m.set(k, v); } };
+}
+export async function cron(e, at) { const jobs = []; await worker.scheduled({ scheduledTime: at }, e, { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs); }
+export async function api(e, method, path, body) {
+  const res = await worker.fetch(new Request('https://w' + path, { method, headers: { Origin: ORIGIN, 'x-pin': '1', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), e);
+  return { status: res.status, data: await res.json() };
 }
 export async function post(path, body, headers = {}) {
   const res = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { Origin: ORIGIN, 'x-pin': '1', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
