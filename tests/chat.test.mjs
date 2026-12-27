@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { install, post, GOOD } from './fake.mjs';
 
-const A = { code: '005930', name: '종목A', market: 'KOSPI', owned: true };
-const B = { code: '000660', name: '종목B', market: 'KOSDAQ' };
+const A = { code: '005930', name: '종목A', market: 'KOSPI', owned: true, corp: '00126380' };
+const B = { code: '000660', name: '종목B', market: 'KOSDAQ', corp: '00164779' };
 const run = async (opts, fn) => { const f = install(opts); try { return await fn(f); } finally { f.restore(); } };
 
 test('종목 질문: 자료를 모아 답과 근거 카드를 돌려준다', () => run({ answers: [GOOD], jumps: { '005930': 6 } }, async (f) => {
@@ -20,8 +20,12 @@ test('종목 질문: 자료를 모아 답과 근거 카드를 돌려준다', () 
   const c = data.cards[0];
   assert.equal(c.news.length, 1, '같은 제목은 한 번만');
   assert.equal(c.closes.length, 60);
-  // 누적 → 분기: 2026년 9월 분기 매출 = 420-260 = 160(×100억)
-  assert.deepEqual(c.income.at(-1), { ym: '202609', sales: 16000, op: 2400, net: 1920 });
+  assert.deepEqual(c.income.at(-1), { ym: '202609', sales: 16000, op: 2400, net: 2400 });
+  // 4분기 = 사업보고서 1년치 − 3분기 누적
+  assert.deepEqual(c.income.find((r) => r.ym === '202512'), { ym: '202512', sales: 13000, op: 1200, net: 1200 });
+  assert.equal(c.ratio.debt, 50);
+  assert.equal(c.ratio.roe, 12); // (1200+1500+2100+2400) ÷ 60000
+  assert.equal(c.filings[0].no, '20261114000001');
   assert.deepEqual(c.opinion, { rows: c.opinion.rows, firms: 2, avg: 12000, hi: 13000, lo: 11000 });
   assert.match(data.sent, /매출 1\.6조원 · 영업이익 2,400억원/);
   assert.match(data.sent, /1년 전 같은 분기 대비\): 매출 \+33\.3%/);
@@ -40,10 +44,17 @@ test('일부 자료가 실패해도 나머지로 답하고 이유를 남긴다',
   assert.deepEqual(data.sources.filter((s) => !s.ok).map((s) => s.label), ['증권사 의견', '뉴스·공시 제목']);
 }));
 
+test('DART가 끊겨도 답하고, 인증키는 어디에도 나오지 않는다', () => run({ answers: [GOOD.replace('2,400억원', '없음')], dartDown: true }, async () => {
+  const { status, data } = await post('/chat', { question: '실적', stocks: [A] });
+  assert.equal(status, 200);
+  assert.ok(data.sources.some((s) => !s.ok && s.note === 'DART 연결 실패'));
+  assert.ok(!JSON.stringify(data).includes('dart-secret'));
+}));
+
 test('종목 비교는 최대 3개, ETF는 실적을 묻지 않음, 호출 50회 안', () => run({ answers: [GOOD] }, async (f) => {
   const { data } = await post('/chat', { question: '비교', stocks: [A, B, { code: '069500', name: '이티에프', etf: true }, { code: '000001', name: '넷째' }] });
   assert.deepEqual(data.cards.map((c) => c.code), ['005930', '000660', '069500']);
-  assert.equal(f.calls.filter((c) => c.tr === 'FHKST66430200').length, 2);
+  assert.equal(f.calls.filter((c) => c.tr.endsWith('list.json')).length, 2);
   assert.ok(f.calls.length < 50, `${f.calls.length}회`);
 }));
 

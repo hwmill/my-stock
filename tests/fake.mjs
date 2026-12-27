@@ -2,7 +2,7 @@
 import worker from '../worker.js';
 
 export const ORIGIN = 'https://hwmill.github.io';
-export const env = { KIS_ENV: 'real', KIS_APP_KEY: 'x', KIS_APP_SECRET: 'x', ACCESS_PIN: '1', GEMINI_API_KEY: 'x' };
+export const env = { KIS_ENV: 'real', KIS_APP_KEY: 'x', KIS_APP_SECRET: 'x', ACCESS_PIN: '1', GEMINI_API_KEY: 'x', DART_API_KEY: 'dart-secret' };
 
 const ymd = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
 function days(n) { // 최근 평일 n개 (오래된 순, KST)
@@ -21,6 +21,23 @@ export function bars(jump = 0, base = 10000) {
   });
 }
 
+// 가짜 DART: 분기 매출·영업이익(억원). 2026년 9월까지 보고서가 나온 것으로 함
+const Q = { 202503: [10000, 900], 202506: [11000, 1100], 202509: [12000, 1300], 202512: [13000, 1200], 202603: [12000, 1500], 202606: [14000, 2100], 202609: [16000, 2400] };
+function dart(url, opts) {
+  if (opts.dartDown) throw new Error('connect ' + url); // 실제처럼 주소(키 포함)가 오류에 섞인 경우
+  const g = (k) => url.searchParams.get(k);
+  if (url.pathname.endsWith('list.json')) return new Response(JSON.stringify({ status: '000', list: [{ report_nm: '분기보고서 (2026.09)', rcept_dt: '20261114', rcept_no: '20261114000001' }] }));
+  const m = { 11013: 3, 11012: 6, 11014: 9, 11011: 12 }[g('reprt_code')], y = +g('bsns_year');
+  if (y * 100 + m > 202609) return new Response(JSON.stringify({ status: '013', message: '조회된 데이타가 없습니다.' }));
+  const at = (yy, mm) => Q[yy * 100 + mm];
+  const cum = (yy, i) => { let s = 0; for (let k = 3; k <= m; k += 3) { if (!at(yy, k)) return ''; s += at(yy, k)[i]; } return (s * 1e8).toLocaleString('en-US'); };
+  const one = (yy, i) => (m === 12 ? cum(yy, i) : at(yy, m) ? (at(yy, m)[i] * 1e8).toLocaleString('en-US') : '');
+  const row = (nm, i, fs) => ({ fs_div: fs, sj_div: 'IS', account_nm: nm, thstrm_dt: `${y}.01.01 ~ ${y}.${String(m).padStart(2, '0')}.30`, thstrm_amount: one(y, i), frmtrm_amount: one(y - 1, i), ...(m === 12 ? {} : { thstrm_add_amount: cum(y, i), frmtrm_add_amount: cum(y - 1, i) }) });
+  return new Response(JSON.stringify({ status: '000', list: [
+    { ...row('매출액', 0, 'OFS'), thstrm_amount: '1' }, { fs_div: 'CFS', sj_div: 'BS', account_nm: '부채총계', thstrm_amount: (30000e8).toLocaleString('en-US') }, { fs_div: 'CFS', sj_div: 'BS', account_nm: '자본총계', thstrm_amount: (60000e8).toLocaleString('en-US') },
+    row('매출액', 0, 'CFS'), row('영업이익(손실)', 1, 'CFS'), row('당기순이익(손실)', 1, 'CFS')] }));
+}
+
 // opts: { jumps: {코드: %}, fail: [TR], answers: [AI 답], } → { calls, restore }
 export function install(opts = {}) {
   const calls = [];
@@ -29,11 +46,11 @@ export function install(opts = {}) {
   const ok = (o) => new Response(JSON.stringify({ rt_cd: '0', ...o }));
   globalThis.fetch = async (u, init = {}) => {
     const url = new URL(String(u));
-    if (url.host === 'fcm.googleapis.com') { calls.push({ tr: 'push', url, body: init.body, headers: init.headers }); return new Response('', { status: opts.pushStatus || 201 }); }
     const tr = (init.headers || {}).tr_id || url.pathname;
     calls.push({ tr, url, body: init.body });
     if (url.pathname.endsWith('/tokenP')) return new Response(JSON.stringify({ access_token: 't', expires_in: 86400 }));
     if (url.host.includes('generativelanguage')) return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: answers.length > 1 ? answers.shift() : answers[0] || '' }] } }] }));
+    if (url.host === 'opendart.fss.or.kr') return dart(url, opts);
     if ((opts.fail || []).includes(tr)) return new Response(JSON.stringify({ rt_cd: '1', msg_cd: 'TEST', msg1: '지원하지 않음' }));
     const code = url.searchParams.get('FID_INPUT_ISCD') || url.searchParams.get('fid_input_iscd');
     if (tr === 'FHKST03010100') {
@@ -44,24 +61,12 @@ export function install(opts = {}) {
     if (tr === 'FHKST01010100') { const b = bars((opts.jumps || {})[code] || 0); const c = +b[99].stck_clpr, p = +b[98].stck_clpr; return ok({ output: { stck_prpr: c, prdy_vrss: c - p, prdy_ctrt: ((c / p - 1) * 100).toFixed(2), stck_hgpr: c, stck_lwpr: c, acml_vol: 1 } }); }
     if (tr === 'FHKST01010900') return ok({ output: days(30).reverse().map((d) => ({ stck_bsop_date: d, frgn_ntby_qty: '100', orgn_ntby_qty: '-50' })) });
     if (tr === 'FHKUP03500100') return ok({ output2: days(40).map((d, i) => ({ stck_bsop_date: d, bstp_nmix_prpr: 2500 + i })) });
-    if (tr === 'FHKST66430200') return ok({ output: [['202509', 330, 33], ['202506', 210, 20], ['202503', 100, 9], ['202609', 420, 60], ['202606', 260, 36], ['202603', 120, 15], ['202512', 460, 45]].map(([ym, s, o]) => ({ stac_yymm: ym, sale_account: `${s * 100}.00`, bsop_prti: `${o * 100}.00`, thtr_ntin: `${o * 80}.00` })) });
-    if (tr === 'FHKST66430300') return ok({ output: [{ stac_yymm: '202609', roe_val: '11.20', lblt_rate: '45.10', eps: '800', bps: '9000' }] });
     if (tr === 'FHKST01011800') return ok({ output: [{ data_dt: days(1)[0], data_tm: '101500', hts_pbnt_titl_cntt: '회원사 A, 가짜 신제품 공개', dorg: '가짜뉴스사' }, { data_dt: days(1)[0], data_tm: '100000', hts_pbnt_titl_cntt: '회원사 A, 가짜 신제품 공개', dorg: '가짜뉴스사' }] });
     if (tr === 'FHKST663300C0') return ok({ output: [{ stck_bsop_date: '20261201', mbcr_name: '가증권', invt_opnn: 'BUY', hts_goal_prc: '13000' }, { stck_bsop_date: '20261101', mbcr_name: '가증권', invt_opnn: 'BUY', hts_goal_prc: '9000' }, { stck_bsop_date: '20261110', mbcr_name: '나증권', invt_opnn: '중립', hts_goal_prc: '11000' }] });
     if (tr === 'FHKST03010230') return ok({ output2: [] }); // 분봉은 비워 둠
     throw new Error('가짜 응답 없음: ' + tr);
   };
   return { calls, restore: () => { globalThis.fetch = orig; } };
-}
-// 메모리 KV와 자동 실행(Cron) 흉내
-export function fakeKv() {
-  const m = new Map();
-  return { m, get: async (k, t) => { const v = m.get(k); return v === undefined ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { m.set(k, v); } };
-}
-export async function cron(e, at) { const jobs = []; await worker.scheduled({ scheduledTime: at }, e, { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs); }
-export async function api(e, method, path, body) {
-  const res = await worker.fetch(new Request('https://w' + path, { method, headers: { Origin: ORIGIN, 'x-pin': '1', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), e);
-  return { status: res.status, data: await res.json() };
 }
 export async function post(path, body, headers = {}) {
   const res = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { Origin: ORIGIN, 'x-pin': '1', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
