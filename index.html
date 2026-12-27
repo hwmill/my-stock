@@ -113,6 +113,31 @@
   #manage li button { flex:0 0 auto; padding:6px 10px; font-size:13px; border-radius:8px; }
   #manage li button.add { background:var(--accent); }
   #manage li.has { opacity:.5; }
+  /* 아래 메뉴 · 물어보기 · 중요한 변화 */
+  body { padding-bottom:calc(58px + env(safe-area-inset-bottom)); }
+  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; background:#121c33; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:9; }
+  .tabs a { flex:1; text-align:center; padding:16px 0; color:var(--sub); text-decoration:none; font-weight:700; font-size:14px; }
+  .tabs a.on { color:var(--text); box-shadow:inset 0 2px 0 var(--accent); }
+  .homeAsk { width:100%; text-align:left; background:#0c1322; border:1px solid var(--line); color:var(--sub); font-weight:400; padding:14px; margin-bottom:12px; }
+  .mini { flex:0 0 auto; padding:7px 10px; font-size:12px; font-weight:600; border-radius:14px; }
+  .link { flex:0 1 auto; padding:0; background:none; font-size:15px; text-align:left; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:4px; }
+  .chg { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; }
+  .chg ul { margin:6px 0; padding-left:18px; font-size:14px; line-height:1.55; }
+  .news { font-size:13px; line-height:1.5; margin:6px 0; } .news span { color:var(--sub); font-size:12px; }
+  #askLog .qs, #askView .qs { display:flex; gap:6px; flex-wrap:wrap; }
+  #askView .qs button { flex:0 0 auto; max-width:100%; padding:9px 12px; font-size:13px; font-weight:600; border-radius:16px; text-align:left; }
+  #askLog .msg.user { scroll-margin-top:12px; }
+  #askLog .hd { color:#ffb68f; }
+  .evi { background:var(--card); border-radius:12px; padding:12px 14px; }
+  .evi details { background:none; padding:8px 0 0; margin:8px 0 0; border-top:1px solid var(--line); border-radius:0; }
+  .evi summary { font-size:14px; cursor:pointer; }
+  .spark, .bars { display:block; width:100%; height:auto; margin-top:8px; }
+  .spark polyline { fill:none; stroke:#8fb4ff; stroke-width:2; stroke-linejoin:round; } .spark circle { fill:#8fb4ff; stroke:var(--card); stroke-width:2; }
+  .bars rect { fill:#8fb4ff; } .bars line { stroke:var(--sub); stroke-width:1; } .bars text { fill:var(--sub); font-size:11px; text-anchor:middle; }
+  .mdt.num td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+  .composer { position:sticky; bottom:calc(52px + env(safe-area-inset-bottom)); background:var(--bg); padding:8px 0 10px; }
+  .composer .ask { margin-top:0; }
+  #askCtx { color:var(--sub); font-size:12px; } #askCtx button { flex:none; padding:5px 9px; margin:0 0 8px 6px; font-size:12px; border-radius:12px; }
   #manage h3 { margin:14px 0 0; font-size:14px; color:var(--sub); }
 </style>
 </head>
@@ -140,6 +165,8 @@
     <ul id="wl" class="wl"></ul>
     <div class="note">바꾸면 바로 저장돼요(이 폰에만). 매수가·손절가는 종목 상세 화면 '내 보유' 칸에 적으세요.</div>
   </div>
+  <button id="homeAsk" class="homeAsk">💬 삼성전자 왜 움직였어? 물어보세요</button>
+  <div id="changes" class="card" hidden></div>
   <div id="list"></div>
   <div class="note">종목을 누르면 60분봉·일봉 볼린저밴드와 AI 질문 화면이 열립니다.</div>
   <div id="aiBox" class="card" hidden style="margin-top:10px"><div class="ai" id="aiText"></div>
@@ -156,6 +183,20 @@
     <div class="btns"><button id="save" class="primary">저장</button></div>
     <div class="note">매수가·손절가·익절가는 이 폰 브라우저에만 저장됩니다. 종목 상세 화면 맨 위 '내 보유' 칸에 적은 값이 있으면 그 값이 우선합니다. 종목은 위 '＋ 종목'에서 이름으로 찾아 넣을 수 있어요.</div>
   </details>
+</main>
+</div>
+
+<!-- ================= 물어보기 화면 ================= -->
+<div id="askView" hidden>
+<header><div class="row1"><h1>💬 물어보기</h1><button id="askClear" class="mini" hidden>새 대화</button></div></header>
+<main style="padding-bottom:0">
+  <details id="noteBox" hidden style="margin:0 0 10px"><summary>⭐ 투자 노트 <span id="noteCount"></span></summary><div id="noteList"></div></details>
+  <div id="askLog" class="log"></div>
+  <div class="composer">
+    <div id="askCtx"></div>
+    <div class="ask"><textarea id="askInput" placeholder="종목 이름과 함께 물어보세요" maxlength="500"></textarea><button id="askSend" class="primary">전송</button></div>
+    <div class="note" style="margin-top:6px">무료 AI로 보내므로 투자 금액·수량은 적지 마세요. 참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
+  </div>
 </main>
 </div>
 
@@ -201,6 +242,7 @@
 
     <div class="card chat">
       <div class="row1"><b>🤖 AI에게 묻기</b><span class="note" style="margin:0">스윙 관점 · 현재 차트 숫자 기반</span></div>
+      <button id="dAsk" style="width:100%;margin-top:10px">💬 실적·뉴스까지 넣어 물어보기</button>
       <div class="qs" id="quick">
         <button data-preset="overall">종합 판단</button>
         <button data-preset="trade">매수·매도·손절가</button>
@@ -221,7 +263,7 @@
         <pre class="sent" id="sentText"></pre>
       </details>
       <div class="ask">
-        <textarea id="q" placeholder="예: 내일 시가에 들어가도 될까?"></textarea>
+        <textarea id="dq" placeholder="예: 내일 시가에 들어가도 될까?"></textarea>
         <button id="send" class="primary">전송</button>
       </div>
       <div class="note">참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
@@ -229,7 +271,10 @@
   </main>
 </div>
 
+<nav class="tabs" id="tabs"><a href="#" data-tab="home">홈</a><a href="#/ask" data-tab="ask">물어보기</a></nav>
+
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="match.js"></script>
 <script>
 const DEFAULT_WATCH = [
   'SK하이닉스,000660,,,',
@@ -476,7 +521,7 @@ function labelOf(t, withDate) {
 }
 
 async function openDetail(code) {
-  $('listView').hidden = true; $('detailView').hidden = false;
+  $('listView').hidden = true; $('askView').hidden = true; $('detailView').hidden = false;
   window.scrollTo(0, 0);
   const w = getWatch().find((x) => x.code === code) || { name: code, code, buy: 0, stop: 0, target: 0 };
   if (!cur || cur.code !== code) {
@@ -698,7 +743,7 @@ async function ask(question, preset) {
   const pending = { role: 'model', text: '분석 중입니다…', pending: true };
   list.push(pending);
   renderChat();
-  $('q').value = '';
+  $('dq').value = '';
   $('send').disabled = true;
   pending.el = $('chatLog').lastElementChild;
   pending.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -736,8 +781,13 @@ async function ask(question, preset) {
 // =====================================================================
 function route() {
   const m = location.hash.match(/^#\/s\/([0-9A-Z]{6,7})$/);
+  const isAsk = location.hash === '#/ask';
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', !m && (a.dataset.tab === 'ask') === isAsk));
+  const fromAsk = !$('askView').hidden;
+  $('askView').hidden = !isAsk;
   if (m) { openDetail(m[1]); return; }
-  $('detailView').hidden = true; $('listView').hidden = false;
+  $('detailView').hidden = true; $('listView').hidden = isAsk;
+  if (isAsk) drawAsk(); else if (fromAsk) window.scrollTo(0, 0);
 }
 
 $('list').addEventListener('click', (e) => {
@@ -749,8 +799,8 @@ $('list').addEventListener('click', (e) => {
 $('back').onclick = () => { if (cameFromList) history.back(); else location.hash = ''; cameFromList = false; };
 $('dRefresh').onclick = loadChart;
 $('quick').addEventListener('click', (e) => { const b = e.target.closest('button[data-preset]'); if (b) ask('', b.dataset.preset); });
-$('send').onclick = () => ask($('q').value);
-$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($('q').value); } });
+$('send').onclick = () => ask($('dq').value);
+$('dq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($('dq').value); } });
 for (const id of Object.keys(POS_FIELDS)) {
   $(id).addEventListener('input', savePos);
   $(id).addEventListener('change', () => { if (numOf($(id).value)) $(id).value = fmt(numOf($(id).value)); if (cur && cur.data) drawCharts(); });
@@ -771,9 +821,9 @@ $('save').onclick = () => {
   store.set('pin', $('pin').value.trim());
   store.set('watch', $('watch').value);
   $('settings').open = false;
-  refresh();
+  refresh().then(() => loadChanges());
 };
-$('refresh').onclick = refresh;
+$('refresh').onclick = () => refresh().then(() => loadChanges());
 $('analyze').onclick = analyze;
 
 // ---------------------------------------------------------------------
@@ -911,8 +961,12 @@ $('wl').onclick = (e) => {
   search();
 };
 
+</script>
+<script src="ask.js"></script>
+<script>
 loadSettings();
-if (store.get('workerUrl', '') && store.get('pin', '')) refresh();
+// 시세 먼저, 그다음 중요한 변화 (한국투자 초당 호출 한도에 겹치지 않게)
+if (store.get('workerUrl', '') && store.get('pin', '')) refresh().then(() => loadChanges());
 route();
 // 홈 화면 설치 앱: 화면 파일만 저장해 두는 서비스워커 (시세·AI 요청은 건드리지 않음)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
