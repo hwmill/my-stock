@@ -138,6 +138,8 @@
   .composer { position:sticky; bottom:calc(52px + env(safe-area-inset-bottom)); background:var(--bg); padding:8px 0 10px; }
   .composer .ask { margin-top:0; }
   #askCtx { color:var(--sub); font-size:12px; } #askCtx button { flex:none; padding:5px 9px; margin:0 0 8px 6px; font-size:12px; border-radius:12px; }
+  #alertsBox select { width:auto; margin:6px 0 0 26px; padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:#0c1322; color:var(--text); font-size:14px; }
+  #alertsBox .memo { margin-top:10px; }
   #manage h3 { margin:14px 0 0; font-size:14px; color:var(--sub); }
 </style>
 </head>
@@ -167,6 +169,7 @@
   </div>
   <button id="homeAsk" class="homeAsk">💬 삼성전자 왜 움직였어? 물어보세요</button>
   <div id="changes" class="card" hidden></div>
+  <details id="alertsBox" style="margin:0 0 10px"><summary>⏰ 폰 알림 <span class="note" id="alertsState"></span></summary><div id="alertsBody"></div></details>
   <div id="list"></div>
   <div class="note">종목을 누르면 60분봉·일봉 볼린저밴드와 AI 질문 화면이 열립니다.</div>
   <div id="aiBox" class="card" hidden style="margin-top:10px"><div class="ai" id="aiText"></div>
@@ -195,8 +198,8 @@
   <div class="composer">
     <div id="askCtx"></div>
     <div class="ask"><textarea id="askInput" placeholder="종목 이름과 함께 물어보세요" maxlength="500"></textarea><button id="askSend" class="primary">전송</button></div>
-    <div class="note" style="margin-top:6px">무료 AI로 보내므로 투자 금액·수량은 적지 마세요. 참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
   </div>
+  <div class="note" style="margin:0 0 10px">무료 AI로 보내므로 투자 금액·수량은 적지 마세요. 참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
 </main>
 </div>
 
@@ -618,6 +621,7 @@ function savePos() {
   const p = {};
   for (const [id, k] of Object.entries(POS_FIELDS)) p[k] = numOf($(id).value);
   store.set('pos:' + cur.code, JSON.stringify(p));
+  alertsChanged();
   Object.assign(cur.w, p);
   $('sendPosWrap').hidden = !(p.buy || p.stop || p.target);
   renderPos();
@@ -820,6 +824,7 @@ $('save').onclick = () => {
   store.set('workerUrl', $('workerUrl').value.trim());
   store.set('pin', $('pin').value.trim());
   store.set('watch', $('watch').value);
+  alertsChanged();
   $('settings').open = false;
   refresh().then(() => loadChanges());
 };
@@ -864,6 +869,7 @@ function scoreTable(scores) {
 const watchLines = () => store.get('watch', DEFAULT_WATCH).split('\n').map((l) => l.trim()).filter(Boolean);
 function setWatchLines(lines) {
   store.set('watch', lines.join('\n'));
+  alertsChanged();
   $('watch').value = lines.join('\n');
   drawWatchList();
   refresh();
@@ -963,8 +969,11 @@ $('wl').onclick = (e) => {
 
 </script>
 <script src="ask.js"></script>
+<script src="alerts.js"></script>
 <script>
 loadSettings();
+$('alertsState').textContent = alOn() ? '켜짐' : '꺼짐';
+if (alOn()) loadAlerts();
 // 시세 먼저, 그다음 중요한 변화 (한국투자 초당 호출 한도에 겹치지 않게)
 if (store.get('workerUrl', '') && store.get('pin', '')) refresh().then(() => loadChanges());
 route();

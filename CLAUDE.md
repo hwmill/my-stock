@@ -7,7 +7,7 @@
 ## 구성과 배포 (사용자가 직접 하는 단계를 꼭 안내)
 | 파일 | 배포 |
 |---|---|
-| `index.html`, `ask.js`, `match.js`, `sw.js`, `manifest.webmanifest`, `icons/` | GitHub Pages. push 후 1~2분 뒤 자동 반영 |
+| `index.html`, `ask.js`, `alerts.js`, `match.js`, `sw.js`, `manifest.webmanifest`, `icons/` | GitHub Pages. push 후 1~2분 뒤 자동 반영 |
 | `worker.js` | Cloudflare Worker. **push만으로는 반영 안 됨** — 사용자가 대시보드 Edit code에 붙여넣고 Deploy |
 | `apps-script/gemini-relay.gs` | Google Apps Script 웹앱(Gemini 중계). 고치면 사용자가 "배포 관리 → 새 버전" |
 
@@ -41,7 +41,11 @@
 - 물어보기 · 중요한 변화 (2026-12-27, 쓰론 앱처럼 해 달라는 사용자 요청 1단계)
   - Worker `POST /chat` · `POST /changes`, 화면 `ask.js` · `match.js`. 규칙은 README "물어보기 · 중요한 변화"
   - 상세 화면 질문칸이 종목 검색칸과 id(`q`)가 겹쳐 직접 쓴 질문이 안 보내지던 것을 고침(`dq`)
-  - 남은 후보: DART 공시 원문(무료 키 필요) · 아침 알림(푸시) · 미국 주식 · 거시 지표
+  - 한국투자 재무 API(손익계산서 · 재무비율)는 실제 키에서 OPSQ0001 · 404로 실패(2026-12-27 사용자 화면). 서비스가 종료된 것으로 보임(확인 필요) → DART로 바꿀 것
+  - 남은 후보: DART 실적 · 공시(무료 키 필요) · 미국 주식 · 거시 지표
+- 폰 알림 (2026-12-27 사용자 결정: 조건 알림 + 아침 요약)
+  - Worker `scheduled`(Cron) · `/alerts`, 화면 `alerts.js`, 받기 `sw.js`. Secret `VAPID_PRIVATE_KEY`, KV `alerts:cfg` · `alerts:state` · `alerts:log`
+  - 매수 평균가 · 수량은 올리지 않음. 알림 글은 조건에 닿은 사실만(매수 · 매도 지시 금지)
 - 확인: 가짜 KIS · AI 응답으로 실제 Worker 코드를 돌려서 함. 실제 시세 · 계정으로는 아직 확인 안 함
 
 ### 사용자가 할 일 (아직 확인 못 받음)
