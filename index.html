@@ -56,8 +56,10 @@
   .chartHead b { font-size:15px; }
   .legend { font-size:12px; color:var(--sub); display:flex; gap:8px; flex-wrap:wrap; }
   .legend i { font-style:normal; }
-  .chart { height:260px; width:100%; }
-  .chart.small { height:230px; }
+  .chart { height:300px; width:100%; }
+  .periods { display:flex; gap:4px; margin-bottom:10px; padding:3px; background:#0c1322; border-radius:10px; }
+  .periods button { padding:10px 0; font-size:14px; background:none; color:var(--sub); border-radius:8px; }
+  .periods button.on { background:var(--line); color:var(--text); }
   .stats { display:flex; gap:6px; flex-wrap:wrap; padding:8px 4px 0; }
   .chip { font-size:12px; padding:3px 8px; border-radius:10px; background:var(--line); color:var(--text); }
   .chip.hot { background:#5a2430; color:#ffb3b3; }
@@ -169,7 +171,7 @@
   <button id="homeAsk" class="homeAsk">💬 삼성전자 왜 움직였어? 물어보세요</button>
   <div id="changes" class="card" hidden></div>
   <div id="list"></div>
-  <div class="note">종목을 누르면 60분봉·일봉 볼린저밴드와 AI 질문 화면이 열립니다.</div>
+  <div class="note">종목을 누르면 60분·일·주·월·연봉 볼린저밴드와 AI 질문 화면이 열립니다.</div>
   <div id="aiBox" class="card" hidden style="margin-top:10px"><div class="ai" id="aiText"></div>
     <div class="ansMeta" id="aiMeta" hidden></div></div>
 
@@ -224,14 +226,11 @@
     <div id="dNotes"></div>
 
     <div class="chartCard">
-      <div class="chartHead"><b>60분봉 · BB(20,2)</b><span class="legend" id="lg60"></span></div>
-      <div class="chart" id="c60"></div>
-      <div class="stats" id="st60"></div>
-    </div>
-    <div class="chartCard">
-      <div class="chartHead"><b>일봉 · BB(20,2)</b><span class="legend" id="lg1"></span></div>
-      <div class="chart small" id="c1"></div>
-      <div class="stats" id="st1"></div>
+      <div class="periods" id="periods"></div>
+      <div class="chartHead"><b id="cTitle"></b><span class="legend" id="cLegend"></span></div>
+      <div class="chart" id="chart"></div>
+      <div class="stats" id="cStats"></div>
+      <div class="note" id="cNote" hidden></div>
     </div>
 
     <div class="card scoreCard" id="scoreBox" hidden></div>
@@ -471,11 +470,11 @@ function legendHtml(st) {
 // =====================================================================
 const charts = {};
 
-function drawChart(key, el, bars, bb, lines, visibleBars, intraday) {
+function drawChart(key, el, bars, bb, lines, visibleBars, intraday, timeLabel) {
   if (charts[key]) { charts[key].remove(); delete charts[key]; }
   el.innerHTML = '';
   if (!window.LightweightCharts) { el.innerHTML = '<div class="err loading">차트 라이브러리를 불러오지 못했습니다</div>'; return; }
-  if (!bars.length) { el.innerHTML = '<div class="loading">분봉 데이터가 없습니다 (장 시작 전이거나 거래 없음)</div>'; return; }
+  if (!bars.length) { el.innerHTML = '<div class="loading">봉 데이터가 없습니다 (장 시작 전이거나 거래 없음)</div>'; return; }
 
   const chart = LightweightCharts.createChart(el, {
     autoSize: true,
@@ -485,7 +484,7 @@ function drawChart(key, el, bars, bb, lines, visibleBars, intraday) {
     timeScale: { borderColor: '#2a3658', timeVisible: !!intraday, secondsVisible: false, rightOffset: 3 },
     crosshair: { mode: 0 },
     handleScroll: { vertTouchDrag: false },
-    localization: { priceFormatter: (p) => fmt(p) },
+    localization: { priceFormatter: (p) => fmt(p), timeFormatter: timeLabel },
   });
   const priceFormat = { type: 'price', precision: 0, minMove: 1 };
   const candles = chart.addCandlestickSeries({
@@ -513,7 +512,7 @@ function drawChart(key, el, bars, bb, lines, visibleBars, intraday) {
 // 상세 화면
 // =====================================================================
 const chats = {};           // 종목코드별 대화 기록 (이 화면에 있는 동안만)
-let cur = null;             // { code, w, data, bb60, st60, bbD, stD }
+let cur = null;             // { code, w, data, bb60, st60, bbD, stD, more: { W·M·Y: { bars } 또는 { error } 또는 { loading } } }
 let cameFromList = false;
 
 function labelOf(t, withDate) {
@@ -521,18 +520,47 @@ function labelOf(t, withDate) {
   return withDate ? `${s.slice(5, 10)} ${s.slice(11, 16)}` : s.slice(11, 16);
 }
 
+// 봉 주기 탭. 60분봉·일봉은 /chart에 같이 오고, 주·월·연봉은 탭을 누를 때 /bars로 받음
+const isoOf = (t) => new Date(t * 1000).toISOString();
+const PERIODS = {
+  60: { tab: '60분', title: '60분봉', visible: 60, label: (t) => labelOf(t, true) },
+  D: { tab: '일', title: '일봉', visible: 80, label: (t) => isoOf(t).slice(0, 10) },
+  W: { tab: '주', title: '주봉', visible: 80, label: (t) => `${isoOf(t).slice(0, 10)} 주` },
+  M: { tab: '월', title: '월봉', visible: 80, label: (t) => isoOf(t).slice(0, 7) },
+  Y: { tab: '연', title: '연봉', visible: 60, label: (t) => `${isoOf(t).slice(0, 4)}년` },
+};
+const PERIOD_ORDER = ['60', 'D', 'W', 'M', 'Y'];
+let period = PERIOD_ORDER.includes(store.get('period', '60')) ? store.get('period', '60') : '60';
+
+function drawPeriodTabs() {
+  $('periods').innerHTML = PERIOD_ORDER.map((k) => `<button data-period="${k}" class="${k === period ? 'on' : ''}" aria-pressed="${k === period}">${PERIODS[k].tab}</button>`).join('');
+}
+
+// 주·월·연봉 받기 (종목마다 한 번, ⟳를 누르면 다시)
+async function loadMore(k) {
+  const c = cur;
+  if (!c || !'WMY'.includes(k) || (c.more[k] && !c.more[k].error)) return;
+  const slot = (c.more[k] = { loading: true });
+  try {
+    const d = await call(`/bars?code=${encodeURIComponent(c.code)}&period=${k}`);
+    Object.assign(slot, { bars: d.bars, notes: d.notes });
+  } catch (e) {
+    slot.error = e.message === '없는 주소입니다' ? '주·월·연봉은 Cloudflare Worker에 최신 worker.js를 배포해야 나옵니다' : e.message;
+  }
+  slot.loading = false;
+  if (cur === c && c.more[k] === slot && period === k) drawCharts();
+}
+
 async function openDetail(code) {
   $('listView').hidden = true; $('askView').hidden = true; $('detailView').hidden = false;
   window.scrollTo(0, 0);
   const w = getWatch().find((x) => x.code === code) || { name: code, code, buy: 0, stop: 0, target: 0 };
   if (!cur || cur.code !== code) {
-    cur = { code, w };
+    cur = { code, w, more: {} };
     $('dName').textContent = w.name;
     $('dSub').textContent = code;
     $('dPrice').textContent = '-'; $('dChg').textContent = ''; $('dPos').innerHTML = ''; $('dNotes').innerHTML = '';
-    ['lg60', 'lg1', 'st60', 'st1'].forEach((id) => { $(id).innerHTML = ''; });
-    $('c60').innerHTML = '<div class="loading">차트 불러오는 중… (처음엔 10초쯤 걸릴 수 있어요)</div>';
-    $('c1').innerHTML = '';
+    drawCharts();
     $('factsBox').hidden = true;
     renderChat();
   }
@@ -547,6 +575,9 @@ async function openDetail(code) {
 async function loadChart() {
   const code = cur.code;
   $('dRefresh').disabled = true;
+  cur.more = {}; cur.error = '';
+  drawCharts();
+  loadMore(period);
   try {
     await loadStocks().catch(() => null);
     const data = await call('/chart?code=' + encodeURIComponent(code) + '&market=' + marketOfCode(code));
@@ -554,7 +585,7 @@ async function loadChart() {
     cur.data = data;
     renderDetail();
   } catch (e) {
-    if (cur && cur.code === code) $('c60').innerHTML = `<div class="err loading">${esc(e.message)}</div>`;
+    if (cur && cur.code === code) { cur.error = e.message; drawCharts(); }
   } finally {
     $('dRefresh').disabled = false;
   }
@@ -576,8 +607,6 @@ function renderDetail() {
   cur.bbD = bollinger(data.daily); cur.stD = bbStats(data.daily, cur.bbD);
 
   drawCharts();
-  $('lg60').innerHTML = legendHtml(cur.st60); $('st60').innerHTML = statChips(cur.st60);
-  $('lg1').innerHTML = legendHtml(cur.stD);   $('st1').innerHTML = statChips(cur.stD);
 
   const f = data.facts;
   const sc = f && f.json && f.json.score;
@@ -597,15 +626,38 @@ function renderDetail() {
   }
 }
 
+// 고른 주기의 봉. 아직이면 { loading }, 실패면 { error }
+function periodData() {
+  if ('WMY'.includes(period)) return cur.more[period] || { loading: true };
+  if (cur.error) return { error: cur.error };
+  if (!cur.data) return { loading: true };
+  return { bars: period === '60' ? cur.data.h60 : cur.data.daily };
+}
+
 function drawCharts() {
-  const { data, w } = cur;
+  const { w } = cur;
+  const p = PERIODS[period];
+  const d = periodData();
+  drawPeriodTabs();
+  $('cTitle').textContent = `${p.title} · BB(20,2)`;
+  $('cNote').hidden = !(d.notes && d.notes.length);
+  $('cNote').textContent = (d.notes || []).join(' ');
+  if (!d.bars) {
+    if (charts.main) { charts.main.remove(); delete charts.main; }
+    $('cLegend').innerHTML = ''; $('cStats').innerHTML = '';
+    $('chart').innerHTML = d.error
+      ? `<div class="err loading">${esc(d.error)}</div>`
+      : `<div class="loading">차트 불러오는 중…${'WMY'.includes(period) ? '' : ' (처음엔 10초쯤 걸릴 수 있어요)'}</div>`;
+    return;
+  }
+  const bb = bollinger(d.bars), st = bbStats(d.bars, bb);
+  $('cLegend').innerHTML = legendHtml(st); $('cStats').innerHTML = statChips(st);
   const lines = [];
   if (w.buy) lines.push({ price: w.buy, color: '#e8edf5', title: '매수' });
   if (w.entry) lines.push({ price: w.entry, color: '#7fd99a', title: '매수목표' });
   if (w.stop) lines.push({ price: w.stop, color: '#4c9dff', title: '손절' });
   if (w.target) lines.push({ price: w.target, color: '#ff5b5b', title: '매도' });
-  drawChart('c60', $('c60'), data.h60, cur.bb60, lines, 60, true);
-  drawChart('c1', $('c1'), data.daily, cur.bbD, lines, 80, false);
+  drawChart('main', $('chart'), d.bars, bb, lines, p.visible, period === '60', p.label);
 }
 
 // ---- 맨 위 '내 보유' 칸 (매수 평균가·수량·매도 목표가·손절가) ----
@@ -799,6 +851,14 @@ $('list').addEventListener('click', (e) => {
 });
 $('back').onclick = () => { if (cameFromList) history.back(); else location.hash = ''; cameFromList = false; };
 $('dRefresh').onclick = loadChart;
+$('periods').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-period]');
+  if (!b || !cur) return;
+  period = b.dataset.period;
+  store.set('period', period);
+  loadMore(period);
+  drawCharts();
+});
 $('quick').addEventListener('click', (e) => { const b = e.target.closest('button[data-preset]'); if (b) ask('', b.dataset.preset); });
 $('send').onclick = () => ask($('dq').value);
 $('dq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($('dq').value); } });

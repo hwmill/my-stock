@@ -21,6 +21,19 @@ export function bars(jump = 0, base = 10000) {
   });
 }
 
+// 주·월·연봉: 기간 안 날짜를 하루씩 훑어 기간마다 마지막 평일 한 줄, 최신순 최대 100개 (listed = 상장일)
+function periodRows(per, from, to, listed = '20150105') {
+  const day = (s) => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+  const out = new Map();
+  for (let t = day(to); t >= Math.max(day(from), day(listed)); t -= 86400e3) {
+    const dow = new Date(t).getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const key = per === 'W' ? t - (dow - 1) * 86400e3 : ymd(t).slice(0, per === 'M' ? 6 : 4);
+    if (!out.has(key)) { const c = Math.round(10000 * (1 + Math.sin(t / 2e10) * 0.3)); out.set(key, { stck_bsop_date: ymd(t), stck_oprc: `${Math.round(c * 0.98)}`, stck_hgpr: `${Math.round(c * 1.03)}`, stck_lwpr: `${Math.round(c * 0.95)}`, stck_clpr: `${c}`, acml_vol: '1000' }); }
+  }
+  return [...out.values()].slice(0, 100);
+}
+
 // 가짜 DART: 분기 매출·영업이익(억원). 2026년 9월까지 보고서가 나온 것으로 함
 const Q = { 202503: [10000, 900], 202506: [11000, 1100], 202509: [12000, 1300], 202512: [13000, 1200], 202603: [12000, 1500], 202606: [14000, 2100], 202609: [16000, 2400] };
 function dart(url, opts) {
@@ -54,6 +67,8 @@ export function install(opts = {}) {
     if ((opts.fail || []).includes(tr)) return new Response(JSON.stringify({ rt_cd: '1', msg_cd: 'TEST', msg1: '지원하지 않음' }));
     const code = url.searchParams.get('FID_INPUT_ISCD') || url.searchParams.get('fid_input_iscd');
     if (tr === 'FHKST03010100') {
+      const per = url.searchParams.get('FID_PERIOD_DIV_CODE');
+      if (per !== 'D') return ok({ output1: {}, output2: periodRows(per, url.searchParams.get('FID_INPUT_DATE_1'), url.searchParams.get('FID_INPUT_DATE_2'), opts.listed) });
       const b = bars((opts.jumps || {})[code] || 0);
       const c = +b[99].stck_clpr, p = +b[98].stck_clpr;
       return ok({ output1: { hts_kor_isnm: code, stck_prpr: c, prdy_vrss: c - p, prdy_ctrt: ((c / p - 1) * 100).toFixed(2), per: '12.3', pbr: '1.10', lstn_stcn: '1000000' }, output2: [...b].reverse() });
@@ -67,6 +82,10 @@ export function install(opts = {}) {
     throw new Error('가짜 응답 없음: ' + tr);
   };
   return { calls, restore: () => { globalThis.fetch = orig; } };
+}
+export async function get(path) {
+  const res = await worker.fetch(new Request('https://w' + path, { headers: { Origin: ORIGIN, 'x-pin': '1' } }), env);
+  return { status: res.status, data: await res.json() };
 }
 export async function post(path, body, headers = {}) {
   const res = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { Origin: ORIGIN, 'x-pin': '1', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
