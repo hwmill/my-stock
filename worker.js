@@ -3,7 +3,7 @@
 // - 한국투자증권(KIS) Open API로 국내 주식·ETF 시세(현재가·일봉·분봉)만 조회합니다.
 // - 주문·잔고·계좌 API는 일부러 넣지 않았습니다.
 // - 키는 코드에 없습니다. Cloudflare 대시보드의 Secret에서 읽습니다.
-// - 주소: GET /price, GET /chart, GET /facts, GET /kis-watch, POST /recommend, POST /ask, POST /chat, POST /changes, GET /dart-corps
+// - 주소: GET /price, GET /chart, GET /bars, GET /facts, GET /kis-watch, POST /recommend, POST /ask, POST /chat, POST /changes, GET /dart-corps
 // - 판단 재료에 이평선·RSI·MACD·거래량·수급(외국인·기관)·PER/PBR·시장 흐름과 점수표(코드 계산)를 넣습니다.
 //
 // 필요한 설정 (Settings → Variables and Secrets)
@@ -396,6 +396,66 @@ async function handleChart(request, env, origin) {
     notes: data.notes,
     facts: factsOrError(data),
   }, 200, origin);
+}
+
+// ---------------------------------------------------------------------
+// 주봉·월봉·연봉: GET /bars?code=005930&period=W|M|Y
+// 일봉과 같은 API(FHKST03010100)에 기간 구분만 바꿈. 1회 최대 100개라 주·월봉은 2번 이어 받음
+// 봉 날짜는 그 주 월요일·그 달 1일·그 해 1월 1일로 맞춤 (겹친 봉 거르기, 라벨 통일)
+// ---------------------------------------------------------------------
+const PERIOD_PAGES = { W: 2, M: 2, Y: 1 };
+const ymdMs = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+
+// 날짜(YYYYMMDD)가 든 기간의 첫날에서 back개 기간만큼 앞선 첫날 (UTC ms)
+function periodStart(ymd, period, back = 0) {
+  const y = +ymd.slice(0, 4), m = +ymd.slice(4, 6) - 1, d = +ymd.slice(6, 8);
+  if (period === 'Y') return Date.UTC(y - back, 0, 1);
+  if (period === 'M') return Date.UTC(y, m - back, 1);
+  const dow = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7; // 월요일 = 0
+  return Date.UTC(y, m, d - dow - back * 7);
+}
+
+async function fetchPeriodBars(env, token, code, period) {
+  const map = new Map();
+  const notes = [];
+  let end = kstNow().date;
+  for (let page = 0; page < PERIOD_PAGES[period]; page++) {
+    const start = periodStart(end, period, period === 'Y' ? 60 : 99);
+    let rows;
+    try {
+      if (page) await sleep(callGap(env));
+      rows = (await kisGet(env, token, '/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice', 'FHKST03010100', {
+        FID_COND_MRKT_DIV_CODE: 'J',
+        FID_INPUT_ISCD: code,
+        FID_INPUT_DATE_1: ymdMs(start),
+        FID_INPUT_DATE_2: end,
+        FID_PERIOD_DIV_CODE: period,
+        FID_ORG_ADJ_PRC: '0',
+      })).output2 || [];
+    } catch (e) {
+      if (!page) throw e;
+      notes.push(`더 오래된 봉은 받지 못했습니다: ${e.message}`);
+      break;
+    }
+    rows = rows.filter((r) => r && r.stck_bsop_date && Number(r.stck_clpr) > 0);
+    if (!rows.length) break; // 상장 전
+    for (const r of rows) {
+      const d = ymdMs(periodStart(r.stck_bsop_date, period));
+      if (!map.has(d)) map.set(d, { d, hm: '000000', o: +r.stck_oprc, h: +r.stck_hgpr, l: +r.stck_lwpr, c: +r.stck_clpr, v: +r.acml_vol });
+    }
+    end = ymdMs(start - 86400000);
+  }
+  return { bars: [...map.values()].sort((a, b) => (a.d < b.d ? -1 : 1)), notes };
+}
+
+async function handleBars(request, env, origin) {
+  const q = new URL(request.url).searchParams;
+  const code = (q.get('code') || '').trim();
+  const period = q.get('period') || '';
+  if (!/^[0-9A-Z]{6,7}$/.test(code)) return json({ error: '종목코드가 올바르지 않습니다' }, 400, origin);
+  if (!Object.hasOwn(PERIOD_PAGES, period)) return json({ error: '봉 주기가 올바르지 않습니다' }, 400, origin);
+  const { bars, notes } = await fetchPeriodBars(env, await getToken(env), code, period);
+  return json({ at: new Date().toISOString(), code, period, bars: forChart(bars), notes }, 200, origin);
 }
 
 // 판단 재료만 따로 조회 (확인·디버깅용)
@@ -1820,6 +1880,7 @@ export default {
     try {
       if (request.method === 'GET' && pathname === '/price') return await handlePrice(request, env, origin);
       if (request.method === 'GET' && pathname === '/chart') return await handleChart(request, env, origin);
+      if (request.method === 'GET' && pathname === '/bars') return await handleBars(request, env, origin);
       if (request.method === 'GET' && pathname === '/facts') return await handleFacts(request, env, origin);
       if (request.method === 'GET' && pathname === '/kis-watch') return await handleKisWatch(request, env, origin);
       if (request.method === 'POST' && pathname === '/recommend') return await handleRecommend(request, env, origin);
