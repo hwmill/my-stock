@@ -62,11 +62,6 @@
   .periods button.on { background:var(--line); color:var(--text); }
   .stats { display:flex; gap:6px; flex-wrap:wrap; padding:8px 4px 0; }
   .chip { font-size:12px; padding:3px 8px; border-radius:10px; background:var(--line); color:var(--text); }
-  .chip.hot { background:#5a2430; color:#ffb3b3; }
-  .chip.cold { background:#1d3a5e; color:#a9cdff; }
-  .rangeTbl { width:100%; border-collapse:collapse; margin-top:8px; font-size:14px; font-variant-numeric:tabular-nums; }
-  .rangeTbl th { color:var(--sub); font-size:12px; font-weight:400; } .rangeTbl th, .rangeTbl td { padding:7px 4px; text-align:right; border-bottom:1px solid var(--line); }
-  .rangeTbl th:first-child, .rangeTbl td:first-child { text-align:left; }
   .loading { color:var(--sub); font-size:14px; padding:24px 4px; text-align:center; }
   .chat .qs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 10px; }
   .chat .qs button { flex:0 0 auto; padding:8px 10px; font-size:13px; font-weight:600; border-radius:16px; }
@@ -76,30 +71,36 @@
   .msg.model { background:#0c1322; border:1px solid var(--line); }
   .msg.error { background:#3a1c22; color:#ffb3b3; }
   .ansMeta { color:var(--sub); font-size:11px; margin-top:8px; border-top:1px solid var(--line); padding-top:6px; white-space:normal; }
-  .sent { white-space:pre-wrap; word-break:break-word; font-size:12px; line-height:1.5; color:var(--text); margin:8px 0 0; max-height:360px; overflow:auto; }
-  /* 점수표 (코드 계산 참고 점수) */
-  .scoreTbl { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px; white-space:normal; }
-  .scoreTbl + .note { white-space:normal; }
-  .scoreTbl td { padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
-  .scoreTbl .sc { width:52px; text-align:right; font-weight:800; font-size:16px; }
-  .scoreTbl .parts { color:var(--sub); font-size:11px; margin-top:2px; }
+  /* AI 의견 · 점수 */
   .g-관심 { color:#7fd99a; } .g-중립 { color:#ffd27a; } .g-주의 { color:var(--up); }
-  .bar { height:5px; background:var(--line); border-radius:3px; margin-top:4px; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--accent); }
-  .scoreCard .why { list-style:none; padding:0; margin:8px 0 0; font-size:13px; }
-  .scoreCard .why li { padding:4px 0; border-bottom:1px solid var(--line); }
+  .bar { height:5px; background:var(--line); border-radius:3px; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--accent); }
+  .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:10px; }
+  .tile { background:#0c1322; border-radius:10px; padding:8px 10px; min-width:0; }
+  .tile span { display:block; color:var(--sub); font-size:12px; } .tile b { display:block; font-size:16px; margin:2px 0; font-variant-numeric:tabular-nums; }
+  .verdict { font-size:16px; font-weight:700; line-height:1.5; margin-top:8px; word-break:keep-all; overflow-wrap:anywhere; }
+  .opWhy { margin:10px 0 0; padding-left:18px; font-size:14px; line-height:1.55; }
+  .total { font-size:34px; font-weight:800; line-height:1; }
+  .parts { list-style:none; margin:10px 0 0; padding:0; font-size:13px; }
+  .parts li { display:grid; grid-template-columns:52px 1fr 28px; gap:2px 8px; align-items:center; padding:5px 0; }
+  .parts li em { font-style:normal; text-align:right; font-weight:700; } .parts li span { grid-column:2 / 4; color:var(--sub); font-size:12px; }
+  .fold { background:none; padding:0; margin:10px 0 0; } .fold summary { font-size:13px; color:var(--sub); font-weight:600; cursor:pointer; }
+  .fold .ai { margin-top:8px; }
+  /* 목록의 AI 의견 */
+  .sorts { display:flex; gap:4px; margin-bottom:10px; padding:3px; background:#0c1322; border-radius:10px; }
+  .sorts button { padding:9px 0; font-size:13px; background:none; color:var(--sub); border-radius:8px; } .sorts button.on { background:var(--line); color:var(--text); }
+  #advStatus { margin:0 0 10px; }
+  .adv { border-top:1px solid var(--line); margin-top:10px; padding-top:9px; font-size:13px; line-height:1.5; }
+  .adv .big { font-size:20px; font-weight:800; } .adv .nums { display:flex; gap:4px 12px; flex-wrap:wrap; margin-top:3px; font-variant-numeric:tabular-nums; }
+  .adv .why { color:var(--sub); margin-top:3px; word-break:keep-all; overflow-wrap:anywhere; }
+  .tag { font-size:11px; font-weight:700; padding:2px 7px; border-radius:8px; background:var(--line); margin-left:5px; vertical-align:1px; }
+  .tag.pick { background:var(--accent); color:#fff; } .tag.avoid { background:#5a2430; color:#ffb3b3; }
   .warnLine { background:#4a3a14; color:#ffd27a; border-radius:8px; padding:6px 8px; margin-bottom:8px; font-size:13px; white-space:normal; }
   .mdt { border-collapse:collapse; width:100%; margin:4px 0; font-size:13px; white-space:normal; }
   .mdt td { border:1px solid var(--line); padding:4px 6px; vertical-align:top; }
   .mdt tr:first-child td { color:var(--sub); font-weight:700; }
-  .facts summary { cursor:pointer; }
-  .facts ul { margin:10px 0 0; padding-left:18px; font-size:13px; line-height:1.55; }
-  .facts li { margin-bottom:4px; word-break:keep-all; overflow-wrap:anywhere; }
-  .facts li.warn { color:#ffd27a; }
   .ask { display:flex; gap:8px; margin-top:10px; align-items:flex-end; }
   .ask textarea { min-height:44px; height:44px; font-family:inherit; font-size:14px; resize:vertical; }
   .ask button { flex:0 0 72px; }
-  .chk { display:flex; align-items:center; gap:8px; margin:10px 0 0; color:var(--sub); font-size:13px; }
-  .chk input { width:auto; }
   .memo { background:#0c1322; border:1px solid var(--line); padding:8px 12px; margin:8px 0 0; }
   .memo summary { cursor:pointer; font-size:14px; }
   .memo textarea { min-height:64px; font-family:inherit; font-size:14px; resize:vertical; }
@@ -144,6 +145,18 @@
   .composer { position:sticky; bottom:calc(52px + env(safe-area-inset-bottom)); background:var(--bg); padding:8px 0 10px; }
   .composer .ask { margin-top:0; }
   #askCtx { color:var(--sub); font-size:12px; } #askCtx button { flex:none; padding:5px 9px; margin:0 0 8px 6px; font-size:12px; border-radius:12px; }
+  /* 상세 화면 배치: 폰은 위에서 아래로(차트 바로 밑이 물어보기), PC는 차트 오른쪽에 물어보기 */
+  .chatIn { display:flex; flex-direction:column; }
+  #chatLog { max-height:60vh; overflow-y:auto; } #chatLog:not(:empty) { margin-top:10px; }
+  @media (min-width:1000px) {
+    #listView, #detailView { max-width:1400px; margin:0 auto; }
+    #list { display:grid; grid-template-columns:repeat(auto-fill, minmax(400px, 1fr)); gap:10px; align-items:start; } #list .card { margin:0; }
+    #opinion { display:grid; grid-template-columns:1fr 1fr; gap:10px 28px; }
+    .pair { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:10px; }
+    .chart { height:440px; }
+    .chat { position:relative; } .chatIn { position:absolute; inset:12px 14px; } /* 답이 길어도 차트 높이 안에서 스크롤 */
+    #chatLog { flex:1; max-height:none; min-height:0; } .chatIn .ask { margin-top:auto; padding-top:10px; }
+  }
   #manage h3 { margin:14px 0 0; font-size:14px; color:var(--sub); }
 </style>
 </head>
@@ -158,7 +171,7 @@
 <main>
   <div class="btns">
     <button id="refresh" class="primary">새로고침</button>
-    <button id="analyze">AI 추천</button>
+    <button id="analyze">AI 의견 다시</button>
     <button id="manageBtn" style="flex:0 0 auto">＋ 종목</button>
   </div>
   <div id="manage" class="card" hidden style="margin-bottom:12px">
@@ -169,14 +182,14 @@
     <div id="kisBox" hidden></div>
     <h3>내 관심종목 (순서 ▲▼ · 빼기 ✕)</h3>
     <ul id="wl" class="wl"></ul>
-    <div class="note">바꾸면 바로 저장돼요(이 폰에만). 매수가·손절가는 종목 상세 화면 '내 보유' 칸에 적으세요.</div>
+    <div class="note">바꾸면 바로 저장돼요(이 폰에만). 매수가·손절가는 종목 상세 화면 맨 아래 '내 보유'에 적으세요.</div>
   </div>
   <button id="homeAsk" class="homeAsk">💬 삼성전자 왜 움직였어? 물어보세요</button>
-  <div id="changes" class="card" hidden></div>
+  <div class="sorts" id="sorts"></div>
+  <div id="advStatus" class="note"></div>
   <div id="list"></div>
-  <div class="note">종목을 누르면 60분·일·주·월·연봉 볼린저밴드와 AI 질문 화면이 열립니다.</div>
-  <div id="aiBox" class="card" hidden style="margin-top:10px"><div class="ai" id="aiText"></div>
-    <div class="ansMeta" id="aiMeta" hidden></div></div>
+  <div class="note" style="margin-bottom:10px">점수는 정해진 규칙으로 매긴 참고 점수예요(70↑ 관심 · 50↑ 중립 · 50↓ 주의). 참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
+  <div id="changes" class="card" hidden></div>
 
   <details id="settings">
     <summary>⚙️ 설정 (이 폰에만 저장)</summary>
@@ -187,7 +200,7 @@
     <details><summary class="note">관심종목 직접 편집 (한 줄에 하나: 이름,코드,매수가,손절가,익절가)</summary>
     <textarea id="watch"></textarea></details>
     <div class="btns"><button id="save" class="primary">저장</button></div>
-    <div class="note">매수가·손절가·익절가는 이 폰 브라우저에만 저장됩니다. 종목 상세 화면 맨 위 '내 보유' 칸에 적은 값이 있으면 그 값이 우선합니다. 종목은 위 '＋ 종목'에서 이름으로 찾아 넣을 수 있어요.</div>
+    <div class="note">매수가·손절가·익절가는 이 폰 브라우저에만 저장됩니다. 종목 상세 화면 맨 아래 '내 보유'에 적은 값이 있으면 그 값이 우선합니다. 종목은 위 '＋ 종목'에서 이름으로 찾아 넣을 수 있어요.</div>
   </details>
 </main>
 </div>
@@ -216,63 +229,44 @@
   <main>
     <div class="card">
       <div class="row1"><span class="price" id="dPrice">-</span><span id="dChg"></span></div>
+      <div id="opinion"><div id="opBox"></div><div id="scoreBox"></div></div>
+    </div>
+
+    <div class="pair">
+      <div class="chartCard">
+        <div class="periods" id="periods"></div>
+        <div class="chartHead"><b id="cTitle"></b><span class="legend" id="cLegend"></span></div>
+        <div class="chart" id="chart"></div>
+        <div class="note" id="cNote" hidden></div>
+      </div>
+      <div class="card chat"><div class="chatIn">
+        <b>💬 AI에게 물어보기</b>
+        <div class="log" id="chatLog"></div>
+        <div class="ask">
+          <textarea id="dq" placeholder="예: 내일 시가에 들어가도 될까?"></textarea>
+          <button id="send" class="primary">전송</button>
+        </div>
+        <div class="qs" id="quick" style="margin-bottom:0">
+          <button data-preset="overall">종합 판단</button>
+          <button id="dAsk">실적·뉴스까지 물어보기</button>
+        </div>
+      </div></div>
+    </div>
+
+    <details class="card" id="posBox" style="margin-top:0">
+      <summary>내 보유 <span class="note" id="posSum" style="font-weight:400"></span></summary>
       <div class="posGrid">
         <label class="half">매수 평균가<input id="pBuy" inputmode="numeric" placeholder="원" autocomplete="off"></label>
         <label class="half">매수 수량<input id="pQty" inputmode="numeric" placeholder="주" autocomplete="off"></label>
-        <label class="entry">매수 목표가<input id="pEntry" inputmode="numeric" placeholder="AI 추천" autocomplete="off"></label>
-        <label class="sell">매도 목표가<input id="pTarget" inputmode="numeric" placeholder="AI 추천" autocomplete="off"></label>
-        <label class="stop">손절가<input id="pStop" inputmode="numeric" placeholder="AI 추천" autocomplete="off"></label>
+        <label class="entry">매수 목표가<input id="pEntry" inputmode="numeric" placeholder="원" autocomplete="off"></label>
+        <label class="sell">매도 목표가<input id="pTarget" inputmode="numeric" placeholder="원" autocomplete="off"></label>
+        <label class="stop">손절가<input id="pStop" inputmode="numeric" placeholder="원" autocomplete="off"></label>
       </div>
+      <button class="pickBtn" id="usePicks" hidden></button>
       <div class="row2" id="dPos"></div>
-      <div class="note" style="margin-top:6px">이 폰에만 저장됩니다. 수량은 AI에 보내지 않습니다.</div>
-    </div>
-    <div id="dNotes"></div>
-
-    <div class="chartCard">
-      <div class="periods" id="periods"></div>
-      <div class="chartHead"><b id="cTitle"></b><span class="legend" id="cLegend"></span></div>
-      <div class="chart" id="chart"></div>
-      <div class="stats" id="cStats"></div>
-      <div class="note" id="cNote" hidden></div>
-    </div>
-
-    <div class="card" id="rangeBox" hidden></div>
-
-    <div class="card scoreCard" id="scoreBox" hidden></div>
-
-    <details class="card facts" id="factsBox" hidden>
-      <summary><b>📋 판단 재료</b> <span class="note" style="margin:0">코드가 미리 계산한 숫자 (AI는 이것만 인용)</span></summary>
-      <ul id="factsList"></ul>
+      <div class="note" style="margin-top:6px">이 폰에만 저장됩니다. AI에는 보유 여부만 보내고 매수가·수량은 보내지 않습니다.</div>
     </details>
-
-    <div class="card chat">
-      <div class="row1"><b>🤖 AI에게 묻기</b><span class="note" style="margin:0">스윙 관점 · 현재 차트 숫자 기반</span></div>
-      <button id="dAsk" style="width:100%;margin-top:10px">💬 실적·뉴스까지 넣어 물어보기</button>
-      <div class="qs" id="quick">
-        <button data-preset="overall">종합 판단</button>
-        <button data-preset="trade">매수·매도·손절가</button>
-      </div>
-      <details class="memo" id="memoBox">
-        <summary>📝 내 계획·이벤트 메모 <span class="saved" id="memoState"></span></summary>
-        <label for="planMemo">내 계획 메모</label>
-        <textarea id="planMemo" placeholder="예: A안 일봉 중심선 종가 돌파 시 / B안 1,150~1,180 / 손절 종가 1,110,000 / 정찰 시한 11/24"></textarea>
-        <label for="eventMemo">이벤트 메모</label>
-        <textarea id="eventMemo" placeholder="예: 11/17 엔비디아 실적(미국 장 마감 후)"></textarea>
-        <div class="note">종목별로 이 폰에만 저장됩니다. 매수가·수량은 여기 적지 마세요 (아래 별도 체크로만 전송).</div>
-      </details>
-      <label class="chk"><input type="checkbox" id="sendPlan"> 계획·이벤트 함께 보내기</label>
-      <div class="log" id="chatLog" style="margin-top:10px"></div>
-      <label class="chk" id="sendPosWrap" hidden><input type="checkbox" id="sendPos"> 내 매수가·손절가·익절가 함께 보내기</label>
-      <details class="memo" id="sentBox" hidden>
-        <summary>🔎 보낸 데이터 보기 <span class="saved">(마지막 질문 때 AI에 실제 전송한 전문, 키·PIN 없음)</span></summary>
-        <pre class="sent" id="sentText"></pre>
-      </details>
-      <div class="ask">
-        <textarea id="dq" placeholder="예: 내일 시가에 들어가도 될까?"></textarea>
-        <button id="send" class="primary">전송</button>
-      </div>
-      <div class="note">참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
-    </div>
+    <div class="note">참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
   </main>
 </div>
 
@@ -281,6 +275,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="match.js"></script>
 <script src="range.js"></script>
+<script src="advice.js"></script>
 <script>
 const DEFAULT_WATCH = [
   'SK하이닉스,000660,,,',
@@ -304,7 +299,7 @@ const store = {
 };
 
 const $ = (id) => document.getElementById(id);
-let lastItems = [];
+let lastItems = null;
 
 function parseWatch(text) {
   return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -337,7 +332,23 @@ function cls(n) { return n > 0 ? 'up' : n < 0 ? 'down' : ''; }
 function sign(n) { return n > 0 ? '▲' : n < 0 ? '▼' : '-'; }
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
 
-function render(watch, items) {
+// 카드 안 AI 의견: 점수 · 추천/피할 종목 표시 · 매수/매도/손절 · 이유
+function adviceHtml(code) {
+  const s = advice && advice.scores.find((x) => x.code === code);
+  if (!s) return advBusy ? '<div class="adv note">AI 의견 찾는 중…</div>' : '';
+  const pick = advice.picks.find((x) => x.code === code), avoid = advice.avoid.find((x) => x.code === code);
+  const h = StockAdvice.highlights(s.parts);
+  const part = (p) => `${p.name} ${p.score}/20 (${p.why})`;
+  const nums = pick ? [pick.buy && `<span>매수 <b>${fmt(pick.buy)}</b></span>`, pick.sell && `<span class="up">매도 <b>${fmt(pick.sell)}</b></span>`, pick.stop && `<span class="down">손절 <b>${fmt(pick.stop)}</b></span>`].filter(Boolean).join('') : '';
+  const why = (pick && pick.why) || (avoid && avoid.why) || '';
+  return `<div class="adv"><div><span class="big g-${s.grade}">${s.total}</span> <b class="g-${s.grade}">${s.grade}</b>${pick ? '<span class="tag pick">AI 추천</span>' : avoid ? '<span class="tag avoid">AI: 지금은 피하기</span>' : ''}${s.marketAdj ? `<span class="tag">시장 약세 ${s.marketAdj}</span>` : ''}</div>
+    ${nums ? `<div class="nums">${nums}</div>` : ''}
+    ${why ? `<div class="why">${esc(why)}</div>` : h ? `<div class="why">👍 ${esc(part(h.best))}<br>👎 ${esc(part(h.worst))}</div>` : ''}</div>`;
+}
+
+function render() {
+  if (!lastItems) return;
+  const items = lastItems, watch = StockAdvice.sortWatch(getWatch(), advice, sortMode);
   const byCode = Object.fromEntries(items.map((i) => [i.code, i]));
   $('list').innerHTML = watch.map((w) => {
     const it = byCode[w.code];
@@ -348,10 +359,11 @@ function render(watch, items) {
     if (w.stop) extra += `<span>손절까지 ${pct(w.stop, it.price)}%</span>`;
     if (w.target) extra += `<span>익절까지 +${pct(w.target, it.price)}%</span>`;
     return `<div class="card tap" data-code="${esc(w.code)}">
-      <div class="row1"><span class="name">${esc(w.name)}</span><span class="price ${cls(it.change)}">${fmt(it.price)}</span></div>
+      <div class="row1"><span class="name">${esc(w.name)}${w.buy ? '<span class="tag">보유</span>' : ''}</span><span class="price ${cls(it.change)}">${fmt(it.price)}</span></div>
       <div class="row2"><span class="${cls(it.change)}">${sign(it.change)} ${fmt(Math.abs(it.change))} (${it.rate}%)</span>
         <span>고 ${fmt(it.high)} · 저 ${fmt(it.low)}</span></div>
       ${extra ? `<div class="row2">${extra}</div>` : ''}
+      ${adviceHtml(w.code)}
     </div>`;
   }).join('');
 }
@@ -361,7 +373,7 @@ async function call(path, opts = {}) {
   if (!base) throw new Error('설정에서 Worker 주소를 입력하세요');
   const res = await fetch(base + path, { ...opts, headers: { ...(opts.headers || {}), 'x-pin': store.get('pin', '') } });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || `오류 ${res.status}`);
+  if (!res.ok || data.error) throw Object.assign(new Error(data.error || `오류 ${res.status}`), { data });
   return data;
 }
 
@@ -371,14 +383,15 @@ async function refresh() {
   $('refresh').disabled = true; $('refresh').textContent = '조회 중…';
   try {
     const data = await call('/price?codes=' + watch.map((w) => w.code).join(','));
-    lastItems = data.items.map((i) => ({ ...i, name: (watch.find((w) => w.code === i.code) || {}).name }));
-    render(watch, data.items);
+    lastItems = data.items;
+    render();
     const t = new Date(data.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
     $('when').textContent = `조회 ${t} KST` + (isMarketOpen() ? '' : ' · 장 마감 기준');
     $('mode').hidden = false;
     $('mode').textContent = data.mode === 'real' ? '실전 시세' : '모의투자 서버';
     $('mode').className = 'badge' + (data.mode === 'real' ? '' : ' mock');
   } catch (e) {
+    lastItems = null;
     $('list').innerHTML = `<div class="card err">${esc(e.message)}</div>`;
   } finally {
     $('refresh').disabled = false; $('refresh').textContent = '새로고침';
@@ -391,28 +404,59 @@ function isMarketOpen() {
   return d >= 1 && d <= 5 && m >= 540 && m <= 930; // 평일 09:00~15:30
 }
 
-// AI 추천: 내 관심종목 중 지금 들어가기 좋아 보이는 종목 (Worker가 종목별 일봉을 직접 조회)
-async function analyze() {
-  const watch = getWatch();
-  if (!watch.length) return;
-  $('analyze').disabled = true; $('analyze').textContent = '추천 중…';
-  $('aiBox').hidden = false; $('aiMeta').hidden = true;
-  $('aiText').textContent = `관심종목 ${watch.length}개의 일봉·수급을 모아 점수를 매기는 중입니다… (10~40초)`;
-  await loadStocks().catch(() => null);
+// ---------------------------------------------------------------------
+// 목록의 AI 의견: 목록을 열면 자동으로 받는다(Worker가 종목별 일봉·수급으로 점수를 매기고 AI가 고름).
+// 이 폰에 저장해 두고, 장이 열리거나 닫혔을 때 · 장중 1시간마다 · 종목이 늘었을 때만 다시 받는다
+// ---------------------------------------------------------------------
+const loadJson = (k) => { try { return JSON.parse(store.get(k, 'null')); } catch { return null; } };
+const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const SORTS = { rec: 'AI 추천 먼저', own: '보유 먼저', my: '내 순서' };
+let sortMode = SORTS[store.get('sort', 'rec')] ? store.get('sort', 'rec') : 'rec';
+let advice = loadJson('advice'); // { at, asked, scores, picks, avoid, text, warnings, error }
+let advBusy = false;
+
+function drawSorts() {
+  $('sorts').innerHTML = Object.entries(SORTS).map(([k, t]) => `<button data-sort="${k}" class="${k === sortMode ? 'on' : ''}" aria-pressed="${k === sortMode}">${t}</button>`).join('');
+}
+function drawAdvice(error) {
+  drawSorts();
+  const err = error || (advice && advice.error);
+  $('advStatus').innerHTML = (advBusy ? `🤖 AI가 관심종목을 살펴보는 중… (10~40초)${advice ? ' 아래는 지난 의견이에요.' : ''}` : advice ? `🤖 AI 의견 ${timeText(advice.at)} 기준${advice.scores.length && !advice.picks.length && advice.text ? ' · 지금은 추천 종목 없음' : ''}` : '')
+    + (!advBusy && err ? `<div class="err">AI 의견을 받지 못했어요: ${esc(err)}</div>` : '')
+    + (sortMode === 'own' && !getWatch().some((w) => w.buy) ? '<div>보유 종목이 없어요. 종목 상세 화면 맨 아래 \'내 보유\'에 매수 평균가를 적으면 위로 올라옵니다.</div>' : '')
+    + (!advBusy && advice ? (advice.warnings || []).map((x) => `<div class="warnLine" style="margin:6px 0 0">${esc(x)}</div>`).join('') : '')
+    + (advice && advice.text ? `<details class="fold"><summary>AI 추천 글 전체 보기</summary><div class="ai">${mdLite(advice.text)}</div></details>` : '');
+  render();
+}
+async function loadAdvice(force) {
+  if (advBusy) return;
+  const watch = getWatch().slice(0, 15); // Worker가 한 번에 보는 종목 수
+  if (!watch.length) { drawAdvice(); return; }
+  const missing = !advice || watch.some((w) => !(advice.asked || []).includes(w.code));
+  const retry = advice && advice.error && Date.now() - advice.at > 10 * 60e3; // AI만 실패했으면 10분 뒤부터 다시
+  if (!force && !missing && !retry && !StockAdvice.isStale(advice.at, Date.now())) { drawAdvice(); return; }
+  advBusy = true;
+  $('analyze').disabled = true;
+  drawAdvice();
+  const save = (d, error) => {
+    advice = { at: Date.now(), asked: watch.map((w) => w.code), scores: d.scores, text: d.text || '', warnings: d.warnings || [], error: error || '', ...StockAdvice.parseRecommend(d.text, watch) };
+    store.set('advice', JSON.stringify(advice));
+  };
+  let failed = '';
   try {
-    const data = await call('/recommend', {
+    await loadStocks().catch(() => null);
+    save(await call('/recommend', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      // 보유 여부만 보냄 (매수가·수량은 안 보냄)
-      // 시장(코스피·코스닥)은 종목 목록에서 찾아 보냄 → 시장 흐름 비교용
+      // 보유 여부만 보냄 (매수가·수량은 안 보냄). 시장(코스피·코스닥)은 시장 흐름 비교용
       body: JSON.stringify({ items: watch.map((w) => ({ code: w.code, name: w.name, owned: !!w.buy, market: marketOfCode(w.code) })) }),
-    });
-    $('aiText').innerHTML = scoreTable(data.scores) + (data.warnings || []).map((x) => `<div class="warnLine">${esc(x)}</div>`).join('') + mdLite(data.text);
-    $('aiMeta').textContent = `모델: ${data.model || '?'} · 재요청 ${data.retries || 0}회 · 일봉 기준`;
-    $('aiMeta').hidden = false;
+    }));
   } catch (e) {
-    $('aiText').textContent = e.message;
+    // AI만 막혔으면(무료 한도 등) 점수는 그대로 보여 줌
+    if (e.data && e.data.scores && e.data.scores.length) save(e.data, e.message); else failed = e.message;
   } finally {
-    $('analyze').disabled = false; $('analyze').textContent = 'AI 추천';
+    advBusy = false;
+    $('analyze').disabled = false;
+    drawAdvice(failed);
   }
 }
 
@@ -451,24 +495,9 @@ function bbStats(bars, bb) {
   return { close: c, ...b, pctB: (c - b.lo) / (b.up - b.lo), width, avgWidth, slope, upTouch, loTouch };
 }
 
-function statChips(st) {
-  if (!st) return '<span class="chip">봉이 20개 미만이라 밴드 계산 불가</span>';
-  const pb = st.pctB;
-  const pos = pb > 1 ? ['상단 돌파', 'hot'] : pb >= 0.8 ? ['상단 근접', 'hot'] : pb < 0 ? ['하단 이탈', 'cold'] : pb <= 0.2 ? ['하단 근접', 'cold'] : ['밴드 중간', ''];
-  const sq = st.width < st.avgWidth * 0.8 ? '밴드 수축' : st.width > st.avgWidth * 1.2 ? '밴드 확장' : '밴드폭 보통';
-  const tr = st.slope > 0.05 ? '중심선 ↗' : st.slope < -0.05 ? '중심선 ↘' : '중심선 →';
-  return [
-    `<span class="chip ${pos[1]}">${pos[0]} · %B ${(pb * 100).toFixed(0)}</span>`,
-    `<span class="chip">${sq} ${st.width.toFixed(2)}%</span>`,
-    `<span class="chip">${tr}</span>`,
-    st.upTouch ? `<span class="chip hot">최근10봉 상단터치 ${st.upTouch}</span>` : '',
-    st.loTouch ? `<span class="chip cold">최근10봉 하단터치 ${st.loTouch}</span>` : '',
-  ].join('');
-}
-
 function legendHtml(st) {
   if (!st) return '';
-  return `<i style="color:var(--bbUp)">상 ${fmt(st.up)}</i><i style="color:var(--bbMid)">중 ${fmt(st.mid)}</i><i style="color:var(--bbLo)">하 ${fmt(st.lo)}</i>`;
+  return `<i style="color:var(--bbUp)">상 ${fmt(st.up)}</i><i style="color:var(--bbMid)">중 ${fmt(st.mid)}</i><i style="color:var(--bbLo)">하 ${fmt(st.lo)}</i>${period === 'D' && cur.range ? '<i style="color:#8fb4ff" title="최근 60거래일만큼 출렁일 때 10번 중 8번꼴로 드는 폭">┄ 예상 범위</i>' : ''}`;
 }
 
 // =====================================================================
@@ -573,16 +602,15 @@ async function openDetail(code) {
     cur = { code, w, more: {} };
     $('dName').textContent = w.name;
     $('dSub').textContent = code;
-    $('dPrice').textContent = '-'; $('dChg').textContent = ''; $('dPos').innerHTML = ''; $('dNotes').innerHTML = '';
+    $('dPrice').textContent = '-'; $('dChg').textContent = ''; $('dPos').innerHTML = '';
     drawCharts();
-    $('factsBox').hidden = true; $('rangeBox').hidden = true;
+    $('posBox').open = false;
+    renderScore(); renderOpinion();
     renderChat();
   }
   cur.w = w;
   fillPos(w);
-  loadMemos(code);
-  $('sendPosWrap').hidden = !(w.buy || w.stop || w.target);
-  $('sendPos').checked = store.get('sendPos', '0') === '1';
+  renderPos();
   await loadChart();
 }
 
@@ -598,8 +626,9 @@ async function loadChart() {
     if (!cur || cur.code !== code) return; // 그새 다른 종목으로 이동
     cur.data = data;
     renderDetail();
+    loadOpinion();
   } catch (e) {
-    if (cur && cur.code === code) { cur.error = e.message; drawCharts(); }
+    if (cur && cur.code === code) { cur.error = e.message; drawCharts(); renderOpinion(); }
   } finally {
     $('dRefresh').disabled = false;
   }
@@ -615,8 +644,6 @@ function renderDetail() {
   $('dChg').innerHTML = `<span class="${cls(data.change)}">${sign(data.change)} ${fmt(Math.abs(data.change))} (${data.rate}%)</span>`;
 
   renderPos();
-  $('dNotes').innerHTML = (data.notes || []).map((n) => `<div class="card note" style="margin-top:0">${esc(n)}</div>`).join('');
-
   cur.bb60 = bollinger(data.h60);  cur.st60 = bbStats(data.h60, cur.bb60);
   cur.bbD = bollinger(data.daily); cur.stD = bbStats(data.daily, cur.bbD);
 
@@ -624,38 +651,70 @@ function renderDetail() {
   const last = data.daily[data.daily.length - 1];
   const live = isMarketOpen() && !!last && isoOf(last.t).slice(0, 10) === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   cur.range = StockRange.expectedRange(data.daily, data.price, live);
-  renderRange(live);
-
   drawCharts();
 
-  const f = data.facts;
-  const sc = f && f.json && f.json.score;
-  $('scoreBox').hidden = !sc;
-  if (sc) {
-    $('scoreBox').innerHTML = `<div style="display:flex;align-items:baseline;gap:8px"><b>🧮 점수</b>
-      <span class="g-${sc.grade}" style="font-size:22px;font-weight:800">${sc.total}</span><span class="g-${sc.grade}">${sc.grade}</span>
-      <span class="note" style="margin:0 0 0 auto">코드 계산 참고 점수</span></div>
-      <ul class="why">${sc.parts.map((p) => `<li><b>${p.name} ${p.score}</b>/20 · <span class="note" style="margin:0">${esc(p.why)}</span></li>`).join('')}
-      ${sc.marketAdj ? `<li class="g-주의"><b>시장 약세 ${sc.marketAdj}</b></li>` : ''}</ul>`;
-  }
-  $('factsBox').hidden = !f;
-  if (f) {
-    $('factsList').innerHTML = f.error
-      ? `<li class="warn">${esc(f.error)}</li>`
-      : f.lines.map((l) => `<li${l.startsWith('⚠') ? ' class="warn"' : ''}>${esc(l)}</li>`).join('');
-  }
+  renderScore();
 }
 
-// 예상 범위 표 (규칙은 README "예상 범위")
-function renderRange(live) {
-  const r = cur.range;
-  $('rangeBox').hidden = false;
-  const head = '<div class="row1"><b>📐 예상 범위</b><span class="note" style="margin:0">오를지 내릴지는 알려 주지 않아요</span></div>';
-  if (!r) { $('rangeBox').innerHTML = `${head}<div class="note">일봉이 ${StockRange.N + 1}개보다 적어 계산하지 못했습니다.</div>`; return; }
-  const cell = (v) => `${fmt(Math.round(v))} <span class="note" style="margin:0">${pct(v, r.price)}%</span>`;
-  $('rangeBox').innerHTML = `${head}<table class="rangeTbl"><tr><th>거래일</th><th>아래</th><th>위</th></tr>${
-    StockRange.HORIZONS.map((h) => { const x = r.at(h); return `<tr><td>${h}일 뒤</td><td>${cell(x.lo)}</td><td>${cell(x.hi)}</td></tr>`; }).join('')}</table>
-    <div class="note">${live ? '현재가' : '마지막 종가'} ${fmt(r.price)}원에서 최근 ${StockRange.N}거래일만큼 출렁일 때, 10번 중 8번꼴로 드는 폭입니다. 나머지 2번은 벗어납니다. 실적 발표나 급락 때는 더 크게 벗어날 수 있어요. 일봉 차트에는 하늘색 점선으로 보입니다.</div>`;
+// 점수와 이유 (코드 규칙, README "점수표")
+function renderScore() {
+  const f = cur.data && cur.data.facts, sc = f && f.json && f.json.score;
+  if (!sc) { $('scoreBox').innerHTML = f && f.error ? `<div class="err">${esc(f.error)}</div>` : ''; return; }
+  const seen = advice && advice.scores.find((x) => x.code === cur.code);
+  $('scoreBox').innerHTML = `<div style="display:flex;align-items:baseline;gap:8px;margin-top:12px"><span class="total g-${sc.grade}">${sc.total}</span><span class="note" style="margin:0">/100</span><b class="g-${sc.grade}" style="font-size:18px">${sc.grade}</b>
+      <span class="note" style="margin:0 0 0 auto">규칙으로 매긴 참고 점수</span></div>
+    <ul class="parts">${sc.parts.map((p) => `<li><b>${p.name}</b><div class="bar"><i style="width:${p.score * 5}%"></i></div><em>${p.score}</em><span>${esc(p.why)}</span></li>`).join('')}
+    ${sc.marketAdj ? `<li><b>시장</b><div></div><em class="up">${sc.marketAdj}</em><span>시장 지수가 내려가는 중</span></li>` : ''}</ul>
+    ${seen && seen.total !== sc.total ? `<div class="note" style="margin-top:2px">목록 점수(${seen.total})와 다른 건 여기서는 60분봉까지 보고, 계산한 시각도 다르기 때문이에요.</div>` : ''}`;
+}
+
+// AI 매수·매도 의견: 상세 화면을 열면 자동으로 받고 이 폰에 저장. 다시 받는 때는 목록과 같음
+const opBusy = {}, opError = {};
+function renderOpinion() {
+  const { code, w, data } = cur;
+  const o = loadJson('op:' + code), busy = opBusy[code] || (!o && !data && !cur.error);
+  const head = `<div class="row1" style="margin-top:12px"><b>🤖 AI 매수·매도 의견${w.buy ? ' (보유 중)' : ''}</b><button class="mini" id="opAgain" ${busy || !data ? 'disabled' : ''}>${busy ? '보는 중…' : '다시 받기'}</button></div>`;
+  const err = !busy && opError[code] ? `<div class="err" style="margin-top:8px">${esc(opError[code])}</div>` : '';
+  const k = o && o.picks;
+  $('usePicks').hidden = !(k && (k.buy || k.sell || k.stop));
+  if (k) $('usePicks').textContent = '📌 AI 가격을 목표가·손절가 칸에 적기';
+  if (!o) { $('opBox').innerHTML = `${head}${busy ? '<div class="loading">차트와 수급을 보고 의견을 쓰는 중… (10~30초)</div>' : err}`; return; }
+  const p = StockAdvice.parseOpinion(o.text);
+  const now = data ? data.price : o.price;
+  const tile = (name, v, c, none) => `<div class="tile"><span>${name}</span><b class="${c}">${v ? fmt(v) : none || '-'}</b><span>${v ? `지금보다 ${v >= now ? '+' : ''}${pct(v, now)}%` : ''}</span></div>`;
+  const mixed = !w.buy && k && ((k.buy && k.stop && k.stop >= k.buy) || (k.buy && k.sell && k.sell <= k.buy));
+  $('opBox').innerHTML = `${head}${err}
+    ${(o.warnings || []).concat(mixed ? ['⚠ 매수 · 매도 · 손절 가격 순서가 맞지 않아요. 다시 받아 보세요'] : []).map((x) => `<div class="warnLine" style="margin:8px 0 0">${esc(x)}</div>`).join('')}
+    ${p ? `<div class="verdict">${inlineMd(p.verdict)}</div>
+      <div class="tiles">${tile(w.buy ? '추가 매수' : '매수', p.noBuy ? 0 : k && k.buy, 'g-관심', p.noBuy ? '안 권함' : '')}${tile('매도', k && k.sell, 'up')}${tile('손절(종가)', k && k.stop, 'down')}</div>
+      <ul class="opWhy">${p.why.map((x) => `<li>${inlineMd(x)}</li>`).join('')}${p.but.map((x) => `<li><b>반대로 보면</b> ${inlineMd(x)}</li>`).join('')}</ul>
+      <details class="fold"><summary>분할 가격 · 조건까지 전체 보기</summary><div class="ai">${mdLite(o.text)}</div></details>`
+    : `<div class="ai" style="margin-top:8px">${mdLite(o.text)}</div>`}
+    <div class="note">${timeText(o.at)} · ${fmt(o.price)}원일 때 의견${o.owned !== !!w.buy ? ` · ${o.owned ? '보유 중' : '미보유'}으로 물은 답이에요. 다시 받아 보세요` : ''}</div>`;
+}
+async function loadOpinion(force) {
+  const c = cur, { code, data } = c;
+  const old = loadJson('op:' + code), owned = !!c.w.buy;
+  if (opBusy[code] || !data) return;
+  if (!force && old && old.owned === owned && !StockAdvice.isStale(old.at, Date.now())) { renderOpinion(); return; }
+  const facts = data.facts && !data.facts.error ? data.facts.lines : [];
+  if (!facts.length) { opError[code] = '판단 재료를 계산하지 못해 의견을 받지 못했어요.'; renderOpinion(); return; }
+  opBusy[code] = true; opError[code] = '';
+  renderOpinion();
+  try {
+    const d = await call('/ask', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      // 보유 여부만 보냄. 매수가·수량·목표가는 자동으로 보내지 않음
+      body: JSON.stringify({ preset: 'trade', facts, price: data.price, holding: { owned },
+        ...(owned ? { question: '이미 보유 중인 종목이야(매수가는 알려 주지 않음). 매도·손절 가격을 알려주고 수익률·손실률은 현재가 대비로 써줘.' } : {}) }),
+    });
+    store.set('op:' + code, JSON.stringify({ at: Date.now(), price: data.price, owned, text: d.text, picks: d.picks || null, warnings: d.warnings || [] }));
+  } catch (e) {
+    opError[code] = `AI 의견을 받지 못했어요: ${e.message}`;
+  } finally {
+    opBusy[code] = false;
+    if (cur && cur.code === code) renderOpinion();
+  }
 }
 
 // 고른 주기의 봉. 아직이면 { loading }, 실패면 { error }
@@ -663,7 +722,7 @@ function periodData() {
   if ('WMY'.includes(period)) return cur.more[period] || { loading: true };
   if (cur.error) return { error: cur.error };
   if (!cur.data) return { loading: true };
-  return { bars: period === '60' ? cur.data.h60 : cur.data.daily };
+  return { bars: period === '60' ? cur.data.h60 : cur.data.daily, notes: cur.data.notes };
 }
 
 function drawCharts() {
@@ -676,14 +735,14 @@ function drawCharts() {
   $('cNote').textContent = (d.notes || []).join(' ');
   if (!d.bars) {
     if (charts.main) { charts.main.remove(); delete charts.main; }
-    $('cLegend').innerHTML = ''; $('cStats').innerHTML = '';
+    $('cLegend').innerHTML = '';
     $('chart').innerHTML = d.error
       ? `<div class="err loading">${esc(d.error)}</div>`
       : `<div class="loading">차트 불러오는 중…${'WMY'.includes(period) ? '' : ' (처음엔 10초쯤 걸릴 수 있어요)'}</div>`;
     return;
   }
   const bb = bollinger(d.bars), st = bbStats(d.bars, bb);
-  $('cLegend').innerHTML = legendHtml(st); $('cStats').innerHTML = statChips(st);
+  $('cLegend').innerHTML = legendHtml(st);
   const lines = [];
   if (w.buy) lines.push({ price: w.buy, color: '#e8edf5', title: '매수' });
   if (w.entry) lines.push({ price: w.entry, color: '#7fd99a', title: '매수목표' });
@@ -697,7 +756,7 @@ function drawCharts() {
   drawChart('main', $('chart'), d.bars, bb, lines, p.visible, period === '60', p.label, cone);
 }
 
-// ---- 맨 위 '내 보유' 칸 (매수 평균가·수량·매도 목표가·손절가) ----
+// ---- 맨 아래 '내 보유' 칸 (매수 평균가·수량·매도 목표가·손절가) ----
 const POS_FIELDS = { pBuy: 'buy', pQty: 'qty', pEntry: 'entry', pTarget: 'target', pStop: 'stop' };
 const numOf = (v) => Number(String(v).replace(/[^\d.]/g, '')) || 0;
 function fillPos(w) {
@@ -709,10 +768,11 @@ function savePos() {
   for (const [id, k] of Object.entries(POS_FIELDS)) p[k] = numOf($(id).value);
   store.set('pos:' + cur.code, JSON.stringify(p));
   Object.assign(cur.w, p);
-  $('sendPosWrap').hidden = !(p.buy || p.stop || p.target);
   renderPos();
 }
 function renderPos() {
+  const own = cur && cur.w;
+  $('posSum').innerHTML = !own || !own.buy ? '매수 평균가를 적으면 목록에서 보유 종목으로 묶여요' : !cur.data ? '' : `${fmt(own.buy)}원 · <b class="${cls(cur.data.price - own.buy)}">${pct(cur.data.price, own.buy)}%${own.qty ? ` (${won((cur.data.price - own.buy) * own.qty, true)})` : ''}</b>`;
   if (!cur || !cur.data) { $('dPos').innerHTML = ''; return; }
   const { data: { price }, w } = cur;
   const out = [];
@@ -733,10 +793,9 @@ function applyPicks(p) {
   if (p.stop) $('pStop').value = fmt(p.stop);
   savePos();
   if (cur.data) drawCharts();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// AI에게 보낼 차트 요약 (숫자만, 보유 수량·금액은 없음)
+// AI에게 보낼 차트 요약 (숫자만, 보유 정보 없음)
 function buildContext() {
   const { data, w } = cur;
   const r = (x) => Math.round(x);
@@ -752,32 +811,13 @@ function buildContext() {
   s += `[시세 서버] ${data.mode === 'real' ? '실전' : '모의투자'} / 장 ${isMarketOpen() ? '진행 중' : '마감 또는 개장 전'}\n\n`;
   s += `[일봉 BB(20,2) 요약] ${statLine(cur.stD)}\n최근 일봉 ${Math.min(30, data.daily.length)}개:\n${rows(data.daily, cur.bbD, 30, true).replace(/ 00:00/g, '')}\n\n`;
   s += `[60분봉 BB(20,2) 요약] ${statLine(cur.st60)}\n최근 60분봉 ${Math.min(35, data.h60.length)}개 (시각=구간 시작):\n${rows(data.h60, cur.bb60, 35, true)}\n`;
-  if ($('sendPos').checked && (w.buy || w.stop || w.target)) {
-    s += `\n[내 포지션] ` + [w.buy && `매수가 ${w.buy}원(현재 ${pct(data.price, w.buy)}%)`, w.stop && `손절가 ${w.stop}원`, w.target && `익절가 ${w.target}원`].filter(Boolean).join(', ') + '\n';
-  }
   return s;
 }
 
-// 종목별 계획·이벤트 메모 (localStorage, 폰마다 별도)
-function loadMemos(code) {
-  $('planMemo').value = store.get('plan:' + code, '');
-  $('eventMemo').value = store.get('event:' + code, '');
-  $('sendPlan').checked = store.get('sendPlan', '1') === '1'; // 기본 켜짐
-  memoState();
-}
-function memoState() {
-  const n = [$('planMemo').value.trim() && '계획', $('eventMemo').value.trim() && '이벤트'].filter(Boolean);
-  $('memoState').textContent = n.length ? `(${n.join('·')} 저장됨)` : '(비어 있음)';
-}
-function saveMemo(kind) {
-  if (!cur) return;
-  store.set(`${kind}:${cur.code}`, $(kind + 'Memo').value.slice(0, 1000));
-  memoState();
-}
-
 // 간단한 마크다운(**굵게**, 제목, 글머리표, 표)만 표시
+const inlineMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 function mdLite(text) {
-  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const inline = inlineMd;
   const out = [];
   let table = null;
   const flush = () => { if (table) { out.push(`<table class="mdt">${table.join('')}</table>`); table = null; } };
@@ -798,22 +838,14 @@ function mdLite(text) {
   return out.join('\n').replace(/<\/table>\n/g, '</table>');
 }
 
-const PRESET_LABEL = { overall: '종합 판단', trade: '매수·매도·손절가' };
-
-// 체크했을 때만 보내는 내 포지션 (가격만, 수량 없음)
-function positionLine() {
-  const { data, w } = cur;
-  if (!$('sendPos').checked || !(w.buy || w.stop || w.target)) return '';
-  return '내 포지션: ' + [w.buy && `매수가 ${fmt(w.buy)}원(현재 ${pct(data.price, w.buy)}%)`, w.stop && `손절가 ${fmt(w.stop)}원`, w.target && `익절가 ${fmt(w.target)}원`].filter(Boolean).join(', ');
-}
+const PRESET_LABEL = { overall: '종합 판단' };
 
 function renderChat() {
   const list = chats[cur.code] || [];
   $('chatLog').innerHTML = list.map((m, i) =>
-    `<div class="msg ${m.role}${m.error ? ' error' : ''}">${(m.warnings || []).map((w) => `<div class="warnLine">${esc(w)}</div>`).join('')}${m.role === 'model' && !m.error ? mdLite(m.text) : esc(m.text)}${m.picks && (m.picks.buy || m.picks.sell || m.picks.stop) ? `<button class="pickBtn" data-pick="${i}">📌 ${[m.picks.buy && `매수 ${fmt(m.picks.buy)}`, m.picks.sell && `매도 ${fmt(m.picks.sell)}`, m.picks.stop && `손절 ${fmt(m.picks.stop)}`].filter(Boolean).join(' · ')} → 내 보유칸에 적기</button>` : ''}${m.meta ? `<div class="ansMeta">${esc(m.meta)}</div>` : ''}</div>`).join('');
-  const last = [...list].reverse().find((m) => m.sent);
-  $('sentBox').hidden = !last;
-  $('sentText').textContent = last ? last.sent : '';
+    `<div class="msg ${m.role}${m.error ? ' error' : ''}">${(m.warnings || []).map((w) => `<div class="warnLine">${esc(w)}</div>`).join('')}${m.role === 'model' && !m.error ? mdLite(m.text) : esc(m.text)}${m.meta ? `<div class="ansMeta">${esc(m.meta)}</div>` : ''}</div>`).join('');
+  const users = $('chatLog').querySelectorAll('.msg.user'); // 칸 안에서만 스크롤해 마지막 질문을 맨 위로
+  if (users.length) $('chatLog').scrollTop = users[users.length - 1].offsetTop - $('chatLog').offsetTop;
 }
 
 async function ask(question, preset) {
@@ -835,8 +867,6 @@ async function ask(question, preset) {
   renderChat();
   $('dq').value = '';
   $('send').disabled = true;
-  pending.el = $('chatLog').lastElementChild;
-  pending.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   try {
     const data = await call('/ask', {
       method: 'POST',
@@ -845,22 +875,16 @@ async function ask(question, preset) {
         question, preset, turns: turns.slice(-2), facts,
         ...(facts.length ? {} : { context: buildContext() }), // 판단 재료 계산 실패 시에만 예전 요약
         price: cur.data.price,
-        position: positionLine(),
-        // 매수·매도·손절가 버튼: 보유 여부 판단용으로 설정의 매수가·손절가·익절가(가격만, 수량 없음)를 함께 보냄
-        ...(preset === 'trade' ? { holding: { buy: cur.w.buy || 0, entry: cur.w.entry || 0, stop: cur.w.stop || 0, target: cur.w.target || 0 } } : {}),
-        ...($('sendPlan').checked ? { plan: $('planMemo').value.trim(), event: $('eventMemo').value.trim() } : {}),
       }),
     });
     pending.text = data.text;
     pending.warnings = data.warnings || [];
-    pending.sent = data.sent || '';
-    pending.picks = data.picks || null;
     const asOf = ((facts[0] || '').match(/기준 시각:\s*([^·]+?KST)/) || [])[1];
     pending.meta = [`모델: ${data.model || '?'}`, `재요청 ${data.retries || 0}회`, asOf && `기준시각 ${asOf.trim()}`].filter(Boolean).join(' · ');
   } catch (e) {
     pending.text = e.message; pending.error = true;
   } finally {
-    delete pending.pending; delete pending.el;
+    delete pending.pending;
     $('send').disabled = false;
     if (cur && cur.code === code) renderChat();
   }
@@ -877,7 +901,9 @@ function route() {
   $('askView').hidden = !isAsk;
   if (m) { openDetail(m[1]); return; }
   $('detailView').hidden = true; $('listView').hidden = isAsk;
-  if (isAsk) drawAsk(); else if (fromAsk) window.scrollTo(0, 0);
+  if (isAsk) { drawAsk(); return; }
+  if (fromAsk) window.scrollTo(0, 0);
+  if (lastItems) loadAdvice(); // 목록으로 돌아올 때마다 오래됐으면 다시 받음
 }
 
 $('list').addEventListener('click', (e) => {
@@ -903,15 +929,15 @@ for (const id of Object.keys(POS_FIELDS)) {
   $(id).addEventListener('input', savePos);
   $(id).addEventListener('change', () => { if (numOf($(id).value)) $(id).value = fmt(numOf($(id).value)); if (cur && cur.data) drawCharts(); });
 }
-$('chatLog').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-pick]');
-  const m = b && cur && (chats[cur.code] || [])[+b.dataset.pick];
-  if (m && m.picks) applyPicks(m.picks);
+$('opBox').addEventListener('click', (e) => { if (e.target.id === 'opAgain') loadOpinion(true); });
+$('usePicks').onclick = () => { const o = loadJson('op:' + cur.code); if (o && o.picks) applyPicks(o.picks); };
+$('sorts').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-sort]');
+  if (!b) return;
+  sortMode = b.dataset.sort;
+  store.set('sort', sortMode);
+  drawAdvice();
 });
-$('sendPos').onchange = () => store.set('sendPos', $('sendPos').checked ? '1' : '0');
-$('sendPlan').onchange = () => store.set('sendPlan', $('sendPlan').checked ? '1' : '0');
-$('planMemo').addEventListener('input', () => saveMemo('plan'));
-$('eventMemo').addEventListener('input', () => saveMemo('event'));
 window.addEventListener('hashchange', route);
 
 $('save').onclick = () => {
@@ -919,10 +945,16 @@ $('save').onclick = () => {
   store.set('pin', $('pin').value.trim());
   store.set('watch', $('watch').value);
   $('settings').open = false;
-  refresh().then(() => loadChanges());
+  loadHome();
 };
-$('refresh').onclick = () => refresh().then(() => loadChanges());
-$('analyze').onclick = analyze;
+// 시세 → AI 의견 → 중요한 변화 순서 (한국투자 초당 호출 한도에 겹치지 않게)
+const loadHome = () => refresh().then(() => loadAdvice()).then(() => loadChanges());
+$('refresh').onclick = loadHome;
+$('analyze').onclick = () => loadAdvice(true);
+// 켜 둔 앱으로 돌아왔을 때 AI 의견이 오래됐으면 시세까지 다시
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !$('listView').hidden && lastItems && advice && StockAdvice.isStale(advice.at, Date.now())) loadHome();
+});
 
 // ---------------------------------------------------------------------
 // 종목 관리: 전 종목 목록(stocks.json, GitHub Action이 매주 갱신)에서 이름·초성·코드로 찾아 추가
@@ -950,14 +982,6 @@ async function loadStocks() {
 function marketOfCode(code) {
   const s = stockList && stockList.items.find((x) => x.code === code);
   return s ? s.market : 'KOSPI';
-}
-// AI 추천 위 점수표 (점수 높은 순, Worker가 정렬해 보냄)
-function scoreTable(scores) {
-  if (!scores || !scores.length) return '';
-  return `<table class="scoreTbl"><tbody>${scores.map((x) => `<tr><td><b>${esc(x.name)}</b>
-    <div class="parts">${x.parts.map((p) => `${p.name} ${p.score}`).join(' · ')}${x.marketAdj ? ` · 시장 ${x.marketAdj}` : ''}</div>
-    <div class="bar"><i style="width:${x.total}%"></i></div></td>
-    <td class="sc g-${x.grade}">${x.total}<div style="font-size:11px;font-weight:600">${x.grade}</div></td></tr>`).join('')}</tbody></table><div class="note" style="margin:-4px 0 10px">점수는 코드가 정한 규칙으로 매긴 참고 점수예요(70↑ 관심 · 50↑ 중립 · 50↓ 주의). 매수·매도 신호가 아닙니다.</div>`;
 }
 const watchLines = () => store.get('watch', DEFAULT_WATCH).split('\n').map((l) => l.trim()).filter(Boolean);
 function setWatchLines(lines) {
@@ -1063,9 +1087,9 @@ $('wl').onclick = (e) => {
 <script src="ask.js"></script>
 <script>
 loadSettings();
-// 시세 먼저, 그다음 중요한 변화 (한국투자 초당 호출 한도에 겹치지 않게)
-if (store.get('workerUrl', '') && store.get('pin', '')) refresh().then(() => loadChanges());
+drawAdvice();
 route();
+if (store.get('workerUrl', '') && store.get('pin', '')) loadHome();
 // 홈 화면 설치 앱: 화면 파일만 저장해 두는 서비스워커 (시세·AI 요청은 건드리지 않음)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

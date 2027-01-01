@@ -3,7 +3,6 @@
 (function (root) {
   const N = 60;         // 등락률 개수 (일봉 61개 필요)
   const Z = 1.2816;     // 정규분포 가운데 80%
-  const HORIZONS = [1, 5, 20]; // 거래일
 
   // bars: 일봉(오래된 순, { t, c }), price: 지금 가격, live: 마지막 봉이 아직 끝나지 않았는지(장중)
   // → { price, sigma, at(거래일 수) → { lo, hi } } 또는 null(일봉 부족)
@@ -23,5 +22,5 @@
     return out;
   }
 
-  root.StockRange = { expectedRange, nextWeekdays, HORIZONS, N };
+  root.StockRange = { expectedRange, nextWeekdays, N };
 })(typeof window === 'undefined' ? globalThis : window);
