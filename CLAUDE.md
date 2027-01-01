@@ -7,7 +7,7 @@
 ## 구성과 배포 (사용자가 직접 하는 단계를 꼭 안내)
 | 파일 | 배포 |
 |---|---|
-| `index.html`, `ask.js`, `match.js`, `sw.js`, `manifest.webmanifest`, `icons/` | GitHub Pages. push 후 1~2분 뒤 자동 반영 |
+| `index.html`, `ask.js`, `match.js`, `range.js`, `sw.js`, `manifest.webmanifest`, `icons/` | GitHub Pages. push 후 1~2분 뒤 자동 반영 |
 | `worker.js` | Cloudflare Worker. **push만으로는 반영 안 됨** — 사용자가 대시보드 Edit code에 붙여넣고 Deploy |
 | `apps-script/gemini-relay.gs` | Google Apps Script 웹앱(Gemini 중계). 고치면 사용자가 "배포 관리 → 새 버전" |
 
@@ -44,6 +44,7 @@
   - 한국투자 재무 API(손익계산서 · 재무비율)는 실제 키에서 OPSQ0001 · 404로 실패(2026-12-27 사용자 화면). 서비스가 종료된 것으로 보임(확인 필요) → 실적 · 재무비율 · 공시 목록을 DART로 바꿈(Secret `DART_API_KEY`, 회사 번호표는 폰에서 풀어 보관). Cloudflare에서 DART 접속이 되는지는 확인 필요
   - 남은 후보: 공시 원문 읽기 · 미국 주식 · 거시 지표
 - 봉 주기 탭 (2026-12-28 사용자 요청): 상세 차트를 한 칸으로 합치고 60분 · 일 · 주 · 월 · 연 탭. 주 · 월 · 연봉은 Worker `GET /bars`(FHKST03010100, 기간 구분 W · M · Y). 실제 시세 확인은 아직(Worker 재배포 필요)
+- 예상 범위 (2027-01-01 사용자 선택 "예상 범위만 넣기"): 상세 화면 표 + 일봉 차트 점선, `range.js`. 주가 예측 모델(Kronos)은 과거 시험에서 방향 적중이 절반 아래라 넣지 않음. 규칙과 시험 결과는 README
 - 폰 알림은 만들었다가(PR 2) 받지 않겠다고 해서 메뉴 · 코드 모두 뺌(사용자 결정 2026-12-27). 다시 제안하지 않는다
 - 확인: 가짜 KIS · AI 응답으로 실제 Worker 코드를 돌려서 함. 실제 시세 · 계정으로는 아직 확인 안 함
 
