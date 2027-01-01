@@ -1201,6 +1201,8 @@ function holdingSection(h, price) {
     target && `내가 정한 매도 목표가 ${won(target)}`,
     stop && `내가 정한 손절가 ${won(stop)}`,
   ].filter(Boolean);
+  // 화면이 매수가는 안 보내고 보유 여부만 알려 준 경우
+  if (!buy && h && h.owned) return ['보유 중 (매수가는 알려 주지 않음) — 매도 추천가와 손절가를 제시하고, 수익률·손실률(%)은 현재가 대비로 쓸 것', ...extra].join('\n');
   if (!buy) return ['미보유 (매수가 미등록) — 매수 추천가와 손절가를 제시할 것', ...extra].join('\n');
   const lines = [`보유 중 — 매수가 ${won(buy)}${price > 0 ? `, 현재가 ${won(price)} (매수가 대비 ${sgn((price / buy - 1) * 100, 1)})` : ''} — 매도 추천가와 손절가를 제시할 것`, ...extra];
   if (stop && price > 0 && price <= stop) lines.push(`주의: 현재가가 내가 정한 손절가 ${won(stop)} 이하임`);
