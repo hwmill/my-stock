@@ -64,6 +64,9 @@
   .chip { font-size:12px; padding:3px 8px; border-radius:10px; background:var(--line); color:var(--text); }
   .chip.hot { background:#5a2430; color:#ffb3b3; }
   .chip.cold { background:#1d3a5e; color:#a9cdff; }
+  .rangeTbl { width:100%; border-collapse:collapse; margin-top:8px; font-size:14px; font-variant-numeric:tabular-nums; }
+  .rangeTbl th { color:var(--sub); font-size:12px; font-weight:400; } .rangeTbl th, .rangeTbl td { padding:7px 4px; text-align:right; border-bottom:1px solid var(--line); }
+  .rangeTbl th:first-child, .rangeTbl td:first-child { text-align:left; }
   .loading { color:var(--sub); font-size:14px; padding:24px 4px; text-align:center; }
   .chat .qs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 10px; }
   .chat .qs button { flex:0 0 auto; padding:8px 10px; font-size:13px; font-weight:600; border-radius:16px; }
@@ -233,6 +236,8 @@
       <div class="note" id="cNote" hidden></div>
     </div>
 
+    <div class="card" id="rangeBox" hidden></div>
+
     <div class="card scoreCard" id="scoreBox" hidden></div>
 
     <details class="card facts" id="factsBox" hidden>
@@ -275,6 +280,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="match.js"></script>
+<script src="range.js"></script>
 <script>
 const DEFAULT_WATCH = [
   'SK하이닉스,000660,,,',
@@ -470,7 +476,8 @@ function legendHtml(st) {
 // =====================================================================
 const charts = {};
 
-function drawChart(key, el, bars, bb, lines, visibleBars, intraday, timeLabel) {
+// cone: 예상 범위 { times, lo, hi } (일봉에서만, 없으면 그리지 않음)
+function drawChart(key, el, bars, bb, lines, visibleBars, intraday, timeLabel, cone) {
   if (charts[key]) { charts[key].remove(); delete charts[key]; }
   el.innerHTML = '';
   if (!window.LightweightCharts) { el.innerHTML = '<div class="err loading">차트 라이브러리를 불러오지 못했습니다</div>'; return; }
@@ -500,11 +507,18 @@ function drawChart(key, el, bars, bb, lines, visibleBars, intraday, timeLabel) {
   line('#ffb347', (x) => x.mid, 1);
   line('#5fd3c4', (x) => x.lo);
 
+  if (cone) {
+    for (const vals of [cone.hi, cone.lo]) {
+      const s = chart.addLineSeries({ color: '#8fb4ff', lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat });
+      s.setData(cone.times.map((t, i) => ({ time: t, value: vals[i] })));
+    }
+  }
+
   for (const l of lines) {
     candles.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.title });
   }
   const n = bars.length;
-  chart.timeScale().setVisibleLogicalRange({ from: Math.max(-1, n - visibleBars), to: n + 2 });
+  chart.timeScale().setVisibleLogicalRange({ from: Math.max(-1, n - visibleBars), to: n + (cone ? cone.times.length : 2) });
   charts[key] = chart;
 }
 
@@ -561,7 +575,7 @@ async function openDetail(code) {
     $('dSub').textContent = code;
     $('dPrice').textContent = '-'; $('dChg').textContent = ''; $('dPos').innerHTML = ''; $('dNotes').innerHTML = '';
     drawCharts();
-    $('factsBox').hidden = true;
+    $('factsBox').hidden = true; $('rangeBox').hidden = true;
     renderChat();
   }
   cur.w = w;
@@ -606,6 +620,12 @@ function renderDetail() {
   cur.bb60 = bollinger(data.h60);  cur.st60 = bbStats(data.h60, cur.bb60);
   cur.bbD = bollinger(data.daily); cur.stD = bbStats(data.daily, cur.bbD);
 
+  // 장중이면 오늘 봉은 아직 끝나지 않았으므로 변동 폭 계산에서 뺌
+  const last = data.daily[data.daily.length - 1];
+  const live = isMarketOpen() && !!last && isoOf(last.t).slice(0, 10) === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  cur.range = StockRange.expectedRange(data.daily, data.price, live);
+  renderRange(live);
+
   drawCharts();
 
   const f = data.facts;
@@ -624,6 +644,18 @@ function renderDetail() {
       ? `<li class="warn">${esc(f.error)}</li>`
       : f.lines.map((l) => `<li${l.startsWith('⚠') ? ' class="warn"' : ''}>${esc(l)}</li>`).join('');
   }
+}
+
+// 예상 범위 표 (규칙은 README "예상 범위")
+function renderRange(live) {
+  const r = cur.range;
+  $('rangeBox').hidden = false;
+  const head = '<div class="row1"><b>📐 예상 범위</b><span class="note" style="margin:0">오를지 내릴지는 알려 주지 않아요</span></div>';
+  if (!r) { $('rangeBox').innerHTML = `${head}<div class="note">일봉이 ${StockRange.N + 1}개보다 적어 계산하지 못했습니다.</div>`; return; }
+  const cell = (v) => `${fmt(Math.round(v))} <span class="note" style="margin:0">${pct(v, r.price)}%</span>`;
+  $('rangeBox').innerHTML = `${head}<table class="rangeTbl"><tr><th>거래일</th><th>아래</th><th>위</th></tr>${
+    StockRange.HORIZONS.map((h) => { const x = r.at(h); return `<tr><td>${h}일 뒤</td><td>${cell(x.lo)}</td><td>${cell(x.hi)}</td></tr>`; }).join('')}</table>
+    <div class="note">${live ? '현재가' : '마지막 종가'} ${fmt(r.price)}원에서 최근 ${StockRange.N}거래일만큼 출렁일 때, 10번 중 8번꼴로 드는 폭입니다. 나머지 2번은 벗어납니다. 실적 발표나 급락 때는 더 크게 벗어날 수 있어요. 일봉 차트에는 하늘색 점선으로 보입니다.</div>`;
 }
 
 // 고른 주기의 봉. 아직이면 { loading }, 실패면 { error }
@@ -657,7 +689,12 @@ function drawCharts() {
   if (w.entry) lines.push({ price: w.entry, color: '#7fd99a', title: '매수목표' });
   if (w.stop) lines.push({ price: w.stop, color: '#4c9dff', title: '손절' });
   if (w.target) lines.push({ price: w.target, color: '#ff5b5b', title: '매도' });
-  drawChart('main', $('chart'), d.bars, bb, lines, p.visible, period === '60', p.label);
+  let cone = null;
+  if (period === 'D' && cur.range) {
+    const t0 = d.bars[d.bars.length - 1].t, pts = Array.from({ length: 20 }, (_, i) => cur.range.at(i + 1));
+    cone = { times: [t0, ...StockRange.nextWeekdays(t0, 20)], lo: [cur.range.price, ...pts.map((x) => x.lo)], hi: [cur.range.price, ...pts.map((x) => x.hi)] };
+  }
+  drawChart('main', $('chart'), d.bars, bb, lines, p.visible, period === '60', p.label, cone);
 }
 
 // ---- 맨 위 '내 보유' 칸 (매수 평균가·수량·매도 목표가·손절가) ----
