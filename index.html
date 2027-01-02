@@ -157,6 +157,12 @@
     .chat { position:relative; } .chatIn { position:absolute; inset:12px 14px; } /* 답이 길어도 차트 높이 안에서 스크롤 */
     #chatLog { flex:1; max-height:none; min-height:0; } .chatIn .ask { margin-top:auto; padding-top:10px; }
   }
+  /* 시황 */
+  .tiles.two { grid-template-columns:repeat(2, 1fr); }
+  .tiles.two span b { display:inline; font-size:12px; margin:0; }
+  .tag.ok { background:#24503a; color:#a8ecc0; }
+  .zone { border-left:3px solid var(--line); padding:6px 0 6px 12px; margin-top:12px; font-size:14px; line-height:1.55; } .zone.now { border-color:var(--accent); }
+  @media (min-width:1000px) { #macroView { max-width:860px; margin:0 auto; } }
   #manage h3 { margin:14px 0 0; font-size:14px; color:var(--sub); }
 </style>
 </head>
@@ -219,6 +225,14 @@
 </main>
 </div>
 
+<!-- ================= 시황 화면 (영상 + 실제 지표) ================= -->
+<div id="macroView" hidden>
+<header><h1>📺 시황</h1><div class="meta">영상이 말한 내용을 실제 유가 · 금리 · 환율과 맞춰 보고 내 종목 전망을 냅니다</div></header>
+<main><div id="macroBody"></div>
+  <div class="note">영상은 한 사람의 의견이고 적중률은 검증되지 않았어요. 그래서 점수에는 넣지 않습니다. 참고용 정보이며 투자 판단과 책임은 본인에게 있습니다.</div>
+</main>
+</div>
+
 <!-- ================= 상세 화면 ================= -->
 <div id="detailView" hidden>
   <div class="topbar">
@@ -231,6 +245,8 @@
       <div class="row1"><span class="price" id="dPrice">-</span><span id="dChg"></span></div>
       <div id="opinion"><div id="opBox"></div><div id="scoreBox"></div></div>
     </div>
+
+    <div class="card" id="outlookBox" hidden></div>
 
     <div class="pair">
       <div class="chartCard">
@@ -270,7 +286,7 @@
   </main>
 </div>
 
-<nav class="tabs" id="tabs"><a href="#" data-tab="home">홈</a><a href="#/ask" data-tab="ask">물어보기</a></nav>
+<nav class="tabs" id="tabs"><a href="#" data-tab="home">홈</a><a href="#/macro" data-tab="macro">시황</a><a href="#/ask" data-tab="ask">물어보기</a></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="match.js"></script>
@@ -335,7 +351,7 @@ function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<'
 // 카드 안 AI 의견: 점수 · 추천/피할 종목 표시 · 매수/매도/손절 · 이유
 function adviceHtml(code) {
   const s = advice && advice.scores.find((x) => x.code === code);
-  if (!s) return advBusy ? '<div class="adv note">AI 의견 찾는 중…</div>' : '';
+  if (!s) return (advBusy ? '<div class="adv note">AI 의견 찾는 중…</div>' : '') + outlookLine(code);
   const pick = advice.picks.find((x) => x.code === code), avoid = advice.avoid.find((x) => x.code === code);
   const h = StockAdvice.highlights(s.parts);
   const part = (p) => `${p.name} ${p.score}/20 (${p.why})`;
@@ -343,7 +359,7 @@ function adviceHtml(code) {
   const why = (pick && pick.why) || (avoid && avoid.why) || '';
   return `<div class="adv"><div><span class="big g-${s.grade}">${s.total}</span> <b class="g-${s.grade}">${s.grade}</b>${pick ? '<span class="tag pick">AI 추천</span>' : avoid ? '<span class="tag avoid">AI: 지금은 피하기</span>' : ''}${s.marketAdj ? `<span class="tag">시장 약세 ${s.marketAdj}</span>` : ''}</div>
     ${nums ? `<div class="nums">${nums}</div>` : ''}
-    ${why ? `<div class="why">${esc(why)}</div>` : h ? `<div class="why">👍 ${esc(part(h.best))}<br>👎 ${esc(part(h.worst))}</div>` : ''}</div>`;
+    ${why ? `<div class="why">${esc(why)}</div>` : h ? `<div class="why">👍 ${esc(part(h.best))}<br>👎 ${esc(part(h.worst))}</div>` : ''}${outlookLine(code)}</div>`;
 }
 
 function render() {
@@ -595,7 +611,7 @@ async function loadMore(k) {
 }
 
 async function openDetail(code) {
-  $('listView').hidden = true; $('askView').hidden = true; $('detailView').hidden = false;
+  $('listView').hidden = true; $('askView').hidden = true; $('macroView').hidden = true; $('detailView').hidden = false;
   window.scrollTo(0, 0);
   const w = getWatch().find((x) => x.code === code) || { name: code, code, buy: 0, stop: 0, target: 0 };
   if (!cur || cur.code !== code) {
@@ -609,6 +625,7 @@ async function openDetail(code) {
     renderChat();
   }
   cur.w = w;
+  renderOutlookBox();
   fillPos(w);
   renderPos();
   await loadChart();
@@ -895,14 +912,16 @@ async function ask(question, preset) {
 // =====================================================================
 function route() {
   const m = location.hash.match(/^#\/s\/([0-9A-Z]{6,7})$/);
-  const isAsk = location.hash === '#/ask';
-  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', !m && (a.dataset.tab === 'ask') === isAsk));
-  const fromAsk = !$('askView').hidden;
-  $('askView').hidden = !isAsk;
+  const isAsk = location.hash === '#/ask', isMacro = location.hash === '#/macro';
+  const tab = isAsk ? 'ask' : isMacro ? 'macro' : 'home';
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', !m && a.dataset.tab === tab));
+  const fromTab = !$('askView').hidden || !$('macroView').hidden;
+  $('askView').hidden = !isAsk; $('macroView').hidden = !isMacro;
   if (m) { openDetail(m[1]); return; }
-  $('detailView').hidden = true; $('listView').hidden = isAsk;
+  $('detailView').hidden = true; $('listView').hidden = isAsk || isMacro;
   if (isAsk) { drawAsk(); return; }
-  if (fromAsk) window.scrollTo(0, 0);
+  if (isMacro) { window.scrollTo(0, 0); openMacro(); return; }
+  if (fromTab) window.scrollTo(0, 0);
   if (lastItems) loadAdvice(); // 목록으로 돌아올 때마다 오래됐으면 다시 받음
 }
 
@@ -1085,6 +1104,7 @@ $('wl').onclick = (e) => {
 
 </script>
 <script src="ask.js"></script>
+<script src="macro.js"></script>
 <script>
 loadSettings();
 drawAdvice();

@@ -7,7 +7,7 @@
 ## 구성과 배포 (사용자가 직접 하는 단계를 꼭 안내)
 | 파일 | 배포 |
 |---|---|
-| `index.html`, `ask.js`, `match.js`, `range.js`, `advice.js`, `sw.js`, `manifest.webmanifest`, `icons/` | GitHub Pages. push 후 1~2분 뒤 자동 반영 |
+| `index.html`, `ask.js`, `match.js`, `range.js`, `advice.js`, `macro.js`, `sw.js`, `manifest.webmanifest`, `icons/` | GitHub Pages. push 후 1~2분 뒤 자동 반영 |
 | `worker.js` | Cloudflare Worker. **push만으로는 반영 안 됨** — 사용자가 대시보드 Edit code에 붙여넣고 Deploy |
 | `apps-script/gemini-relay.gs` | Google Apps Script 웹앱(Gemini 중계). 고치면 사용자가 "배포 관리 → 새 버전" |
 
@@ -46,6 +46,7 @@
 - 봉 주기 탭 (2026-12-28 사용자 요청): 상세 차트를 한 칸으로 합치고 60분 · 일 · 주 · 월 · 연 탭. 주 · 월 · 연봉은 Worker `GET /bars`(FHKST03010100, 기간 구분 W · M · Y). 실제 시세 확인은 아직(Worker 재배포 필요)
 - 예상 범위 (2027-01-01 사용자 선택 "예상 범위만 넣기"): 상세 화면 표 + 일봉 차트 점선, `range.js`. 주가 예측 모델(Kronos)은 과거 시험에서 방향 적중이 절반 아래라 넣지 않음. 규칙과 시험 결과는 README
 - AI 의견 자동 표시 (2027-01-01 사용자 요청): 상세 화면을 열면 매수 · 매도 · 손절 의견이 자동으로 나오고 점수 · 이유를 맨 위에. 물어보기는 PC는 차트 오른쪽, 폰은 차트 바로 아래. 판단 재료 · 예상 범위 표(점선은 남김) · 메모 등 나머지 정보는 화면에서 뺌. 목록 카드에 AI 의견과 정렬(추천 먼저 · 보유 먼저 · 내 순서). `advice.js`, 규칙은 README. 자동 의견은 보유 여부만 보냄(Worker 재배포 전에는 보유 종목도 질문 글로만 알림)
+- 시황 (2027-01-03 사용자 선택 "영상 + 실제 지표"): 유튜브 주소나 붙여넣은 글 + 브렌트유 · 미국 10년물 · 원/달러 · MOVE → 구간별 시나리오와 국내 종목별 의견. `macro.js`, Worker `/video` · `/macro` · `/outlook`. 점수에는 섞지 않음. 규칙은 README "시황". 미국 주식은 고르지 않음. 확인 필요: 실제 영상 읽기(중계 약 1분 제한), Cloudflare에서 야후 접속
 - 폰 알림은 만들었다가(PR 2) 받지 않겠다고 해서 메뉴 · 코드 모두 뺌(사용자 결정 2026-12-27). 다시 제안하지 않는다
 - 확인: 가짜 KIS · AI 응답으로 실제 Worker 코드를 돌려서 함. 실제 시세 · 계정으로는 아직 확인 안 함
 

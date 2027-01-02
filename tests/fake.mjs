@@ -51,6 +51,14 @@ function dart(url, opts) {
     row('매출액', 0, 'CFS'), row('영업이익(손실)', 1, 'CFS'), row('당기순이익(손실)', 1, 'CFS')] }));
 }
 
+// 가짜 야후: 사흘 전까지 7일치 (마지막 값이 지금 값)
+function yahoo(symbol, opts) {
+  if ((opts.yahooFail || []).includes(symbol)) return new Response('Too Many Requests', { status: 429 });
+  const v = { 'BZ=F': [93, 92, 91, 90, 89, 87, 90.26], '^TNX': [5, 5, 5, 5, 5.05, 5.06, 5.2], 'KRW=X': [1330, 1331, 1332, 1333, null, 1334, 1326.8], '^MOVE': [80, 81, 82, 83, 84, 88, 100.3] }[symbol];
+  const t = v.map((_, i) => Math.floor(Date.now() / 1000) - (9 - i) * 86400);
+  return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: v[6], regularMarketTime: t[6], gmtoffset: 0 }, timestamp: t, indicators: { quote: [{ close: v }] } }] } }));
+}
+
 // opts: { jumps: {코드: %}, fail: [TR], answers: [AI 답], } → { calls, restore }
 export function install(opts = {}) {
   const calls = [];
@@ -62,6 +70,9 @@ export function install(opts = {}) {
     const tr = (init.headers || {}).tr_id || url.pathname;
     calls.push({ tr, url, body: init.body });
     if (url.pathname.endsWith('/tokenP')) return new Response(JSON.stringify({ access_token: 't', expires_in: 86400 }));
+    if (url.host === 'www.youtube.com') return new Response(JSON.stringify({ title: '가짜 영상 제목', author_name: '가짜 채널' }));
+    if (url.host.endsWith('finance.yahoo.com')) return yahoo(decodeURIComponent(url.pathname.split('/').pop()), opts);
+    if (url.host.includes('generativelanguage') && (opts.aiStatus || []).length) return new Response(JSON.stringify({ error: { message: '가짜 오류' } }), { status: opts.aiStatus.shift() });
     if (url.host.includes('generativelanguage')) return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: answers.length > 1 ? answers.shift() : answers[0] || '' }] } }] }));
     if (url.host === 'opendart.fss.or.kr') return dart(url, opts);
     if ((opts.fail || []).includes(tr)) return new Response(JSON.stringify({ rt_cd: '1', msg_cd: 'TEST', msg1: '지원하지 않음' }));
